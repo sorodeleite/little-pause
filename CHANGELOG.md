@@ -2,6 +2,13 @@
 
 # novidades do little pause
 
+## 0.7.5 — 2026-12-01 · pausas mais firmes e resumo semanal
+
+- **bloqueio mais resistente** — o serviço acompanha cada atividade em primeiro plano e tolera pequenas transições sem abrir uma brecha para reabrir apps bloqueados
+- **resumo de domingo** — comparação do tempo total no celular com a semana anterior, com diferença em horas e porcentagem
+- **recadinhos diários** — mensagens positivas e acolhedoras conforme o tempo de tela e a comparação com o dia anterior
+
+
 as notas de cada versão. o app mostra este texto em **atualizações ♡**, e o workflow usa a seção da
 versão nova como descrição do release no github.
 
