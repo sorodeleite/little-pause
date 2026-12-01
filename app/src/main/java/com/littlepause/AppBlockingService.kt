@@ -33,6 +33,9 @@ class AppBlockingService : Service() {
     private var overlayPackage: String? = null
     private var countdownTask: Runnable? = null
     private var foregroundPackage: String? = null
+    private val foregroundActivities = linkedMapOf<String, String>()
+    private var lastForegroundPackage: String? = null
+    private var foregroundLostAt = 0L
     private var lastQueryTime = 0L
     private var temporarilyAllowedUntil = 0L
     private var lastUsageAccountedAt = 0L
@@ -90,33 +93,48 @@ class AppBlockingService : Service() {
             val event = UsageEvents.Event()
             while (events.hasNextEvent()) {
                 events.getNextEvent(event)
+                val eventPackage = event.packageName ?: continue
+                val activityKey = "$eventPackage/${event.className.orEmpty()}"
                 when (event.eventType) {
-                    UsageEvents.Event.ACTIVITY_RESUMED -> foregroundPackage = event.packageName
-                    UsageEvents.Event.ACTIVITY_PAUSED -> {
-                        if (foregroundPackage == event.packageName) foregroundPackage = null
+                    UsageEvents.Event.ACTIVITY_RESUMED,
+                    UsageEvents.Event.MOVE_TO_FOREGROUND -> {
+                        foregroundActivities.remove(activityKey)
+                        foregroundActivities[activityKey] = eventPackage
                     }
+                    UsageEvents.Event.ACTIVITY_PAUSED,
+                    UsageEvents.Event.MOVE_TO_BACKGROUND -> foregroundActivities.remove(activityKey)
                 }
             }
         }
+        foregroundPackage = foregroundActivities.values.lastOrNull()
         lastQueryTime = now
 
         val activePackage = foregroundPackage
+        if (activePackage != null) {
+            lastForegroundPackage = activePackage
+            foregroundLostAt = 0L
+        } else if (lastForegroundPackage != null && foregroundLostAt == 0L) {
+            foregroundLostAt = now
+        }
+        val effectivePackage = activePackage ?: lastForegroundPackage?.takeIf {
+            foregroundLostAt > 0L && now - foregroundLostAt <= FOREGROUND_TRANSITION_GRACE_MS
+        }
         val hasNewSchedules = runCatching {
             org.json.JSONArray(prefs.getString("block_schedules_json", "[]")).length() > 0
         }.getOrDefault(false)
-        val scheduledForThisApp = activePackage != null && isScheduledForPackage(prefs, activePackage, now)
+        val scheduledForThisApp = effectivePackage != null && isScheduledForPackage(prefs, effectivePackage, now)
         val legacyApps = prefs.getStringSet("blocked_apps", emptySet()).orEmpty()
         val legacyScheduleAllows = !prefs.getBoolean("schedule_enabled", false) || isWithinSchedule(prefs, now)
         val legacyShouldBlock = !hasNewSchedules && legacyScheduleAllows &&
-            activePackage != null && activePackage in legacyApps
-        val dailyLimitReached = activePackage != null && activePackage != packageName &&
-            isDailyLimitReached(prefs, activePackage)
-        val shouldBlock = now >= temporarilyAllowedUntil && activePackage != null &&
-            activePackage != packageName &&
+            effectivePackage != null && effectivePackage in legacyApps
+        val dailyLimitReached = effectivePackage != null && effectivePackage != packageName &&
+            isDailyLimitReached(prefs, effectivePackage)
+        val shouldBlock = now >= temporarilyAllowedUntil && effectivePackage != null &&
+            effectivePackage != packageName &&
             (dailyLimitReached || (if (hasNewSchedules) scheduledForThisApp else legacyShouldBlock))
 
-        if (shouldBlock && activePackage != null) {
-            showPauseScreen(activePackage, dailyLimitReached)
+        if (shouldBlock && effectivePackage != null) {
+            showPauseScreen(effectivePackage, dailyLimitReached)
         } else {
             hidePauseScreen()
         }
@@ -501,6 +519,7 @@ class AppBlockingService : Service() {
         private const val CHANNEL_ID = "little_pause_blocker"
         private const val NOTIFICATION_ID = 31
         private const val POLL_INTERVAL_MS = 600L
+        private const val FOREGROUND_TRANSITION_GRACE_MS = 2_500L
         private const val ESCAPE_WINDOW_MS = 60_000L
         const val ACTION_STOP = "com.littlepause.STOP_BLOCKING"
 
