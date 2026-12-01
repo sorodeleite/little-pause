@@ -53,9 +53,9 @@ class DailyUsageReceiver : BroadcastReceiver() {
         } else {
             val encouragement = dailyEncouragement(prefs, today, totalMillis)
             if (isSunday) {
-                "$encouragement\n\n\${weeklySummary(prefs, today, totalMillis)}"
+                "$encouragement\n\n${weeklySummary(prefs, today, totalMillis)}"
             } else {
-                "Hoje você passou \${formatDuration(totalMillis)} no celular. $encouragement \${movieComparison(totalMillis)}"
+                "Hoje você passou ${formatDuration(totalMillis)} no celular. $encouragement ${movieComparison(totalMillis)}"
             }
         }
         val notification = NotificationCompat.Builder(context, channelId)
@@ -86,7 +86,7 @@ class DailyUsageReceiver : BroadcastReceiver() {
             val difference = previous - totalMillis
             return when {
                 difference >= 30 * 60_000L ->
-                    "Você ficou \${formatDuration(difference)} a menos que ontem. Muito bem, cada pequeno passo conta! ♡"
+                    "Você ficou ${formatDuration(difference)} a menos que ontem. Muito bem, cada pequeno passo conta! ♡"
                 difference <= -30 * 60_000L ->
                     "Hoje acabou sendo um dia mais conectado que ontem. Tudo bem — amanhã é uma nova oportunidade, sem culpa. ☁"
                 else -> "Seu tempo ficou bem parecido com o de ontem. Obrigada por cuidar um pouquinho de você hoje. ♡"
@@ -122,7 +122,7 @@ class DailyUsageReceiver : BroadcastReceiver() {
             thisWeek += if (date == today) todayMillis else history.optLong(date.toString(), 0L).coerceAtLeast(0L)
         }
 
-        val heading = "Nesta semana, você passou \${formatDuration(thisWeek)} no celular."
+        val heading = "Nesta semana, você passou ${formatDuration(thisWeek)} no celular."
         if (previousDaysRecorded < 7) {
             return "$heading Ainda estamos formando seu histórico — no próximo domingo a comparação com a semana anterior ficará completa. ♡"
         }
@@ -131,9 +131,9 @@ class DailyUsageReceiver : BroadcastReceiver() {
         val percent = if (lastWeek > 0L) (kotlin.math.abs(difference) * 100 / lastWeek).toInt() else 0
         return when {
             difference < -5 * 60_000L ->
-                "$heading São \${formatDuration(-difference)} a menos que na semana passada — uma redução de $percent%. Você está encontrando seu ritmo, parabéns! ♡"
+                "$heading São ${formatDuration(-difference)} a menos que na semana passada — uma redução de $percent%. Você está encontrando seu ritmo, parabéns! ♡"
             difference > 5 * 60_000L ->
-                "$heading Foram \${formatDuration(difference)} a mais que na semana passada (+$percent%). Sem culpa: observe o que mudou e escolha um pequeno ajuste para a próxima semana. ☁"
+                "$heading Foram ${formatDuration(difference)} a mais que na semana passada (+$percent%). Sem culpa: observe o que mudou e escolha um pequeno ajuste para a próxima semana. ☁"
             else ->
                 "$heading Seu tempo ficou praticamente estável em relação à semana passada. Consistência também é progresso. ♡"
         }
@@ -149,7 +149,7 @@ class DailyUsageReceiver : BroadcastReceiver() {
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             val packageName = event.packageName ?: continue
-            val activityKey = "$packageName/\${event.className.orEmpty()}"
+            val activityKey = "$packageName/${event.className.orEmpty()}"
             when (event.eventType) {
                 UsageEvents.Event.ACTIVITY_RESUMED,
                 UsageEvents.Event.MOVE_TO_FOREGROUND -> {
@@ -193,8 +193,8 @@ class DailyUsageReceiver : BroadcastReceiver() {
         val hours = minutes / 60
         val remainder = minutes % 60
         return when {
-            hours > 0 && remainder > 0 -> "\${hours}h\${remainder.toString().padStart(2, '0')}"
-            hours > 0 -> "\${hours}h"
+            hours > 0 && remainder > 0 -> "${hours}h${remainder.toString().padStart(2, '0')}"
+            hours > 0 -> "${hours}h"
             else -> "$minutes min"
         }
     }
@@ -204,9 +204,9 @@ class DailyUsageReceiver : BroadcastReceiver() {
         val movies = minutes / 100
         val remainder = minutes % 100
         return when {
-            movies > 0 && remainder > 0 -> "Nesse tempo, você podia ter assistido a $movies \${if (movies == 1) "filme" else "filmes"} de 1h40 e ainda sobrariam $remainder min de outro!"
-            movies > 0 -> "Nesse tempo, você podia ter assistido a $movies \${if (movies == 1) "filme" else "filmes"} de aproximadamente 1h40!"
-            minutes >= 10 -> "Isso daria para assistir a $minutes min de um filme — quase \${(minutes * 100 / 100)}% de um filme de 1h40!"
+            movies > 0 && remainder > 0 -> "Nesse tempo, você podia ter assistido a $movies ${if (movies == 1) "filme" else "filmes"} de 1h40 e ainda sobrariam $remainder min de outro!"
+            movies > 0 -> "Nesse tempo, você podia ter assistido a $movies ${if (movies == 1) "filme" else "filmes"} de aproximadamente 1h40!"
+            minutes >= 10 -> "Isso daria para assistir a $minutes min de um filme — quase ${(minutes * 100 / 100)}% de um filme de 1h40!"
             else -> "Foi menos de 10 min de tela hoje. Que tal continuar nesse ritmo gentil? ♡"
         }
     }
