@@ -54,8 +54,10 @@ class AppBlockingService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
-        lastQueryTime = System.currentTimeMillis() - 15_000
-        lastUsageAccountedAt = System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        seedForegroundState(now)
+        lastQueryTime = now
+        lastUsageAccountedAt = now
         loadDailyUsage()
         handler.post(checkForeground)
     }
@@ -76,6 +78,31 @@ class AppBlockingService : Service() {
         // a pessoa deslizou o app para fora das recentes: a pausa continua de pé
         if (KeepAlive.isBlockingEnabled(this)) KeepAlive.scheduleWatchdog(this)
         super.onTaskRemoved(rootIntent)
+    }
+
+    private fun seedForegroundState(now: Long) {
+        val usageStats = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
+        val events = runCatching {
+            usageStats.queryEvents(now - FOREGROUND_STATE_LOOKBACK_MS, now)
+        }.getOrNull() ?: return
+        val event = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            val eventPackage = event.packageName ?: continue
+            val activityKey = "$eventPackage/${event.className.orEmpty()}"
+            when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED,
+                UsageEvents.Event.MOVE_TO_FOREGROUND -> {
+                    foregroundActivities.remove(activityKey)
+                    foregroundActivities[activityKey] = eventPackage
+                }
+                UsageEvents.Event.ACTIVITY_PAUSED,
+                UsageEvents.Event.ACTIVITY_STOPPED,
+                UsageEvents.Event.MOVE_TO_BACKGROUND -> foregroundActivities.remove(activityKey)
+            }
+        }
+        foregroundPackage = foregroundActivities.values.lastOrNull()
+        if (foregroundPackage != null) lastForegroundPackage = foregroundPackage
     }
 
     private fun checkCurrentApp() {
@@ -102,6 +129,7 @@ class AppBlockingService : Service() {
                         foregroundActivities[activityKey] = eventPackage
                     }
                     UsageEvents.Event.ACTIVITY_PAUSED,
+                    UsageEvents.Event.ACTIVITY_STOPPED,
                     UsageEvents.Event.MOVE_TO_BACKGROUND -> foregroundActivities.remove(activityKey)
                 }
             }
@@ -520,6 +548,7 @@ class AppBlockingService : Service() {
         private const val NOTIFICATION_ID = 31
         private const val POLL_INTERVAL_MS = 600L
         private const val FOREGROUND_TRANSITION_GRACE_MS = 2_500L
+        private const val FOREGROUND_STATE_LOOKBACK_MS = 24 * 60 * 60 * 1000L
         private const val ESCAPE_WINDOW_MS = 60_000L
         const val ACTION_STOP = "com.littlepause.STOP_BLOCKING"
 

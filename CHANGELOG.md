@@ -2,6 +2,11 @@
 
 # novidades do little pause
 
+## 0.7.6 — 2026-12-02 · bloqueio reconhece o app que já estava aberto
+
+- **bloqueio ao reativar** — o serviço recupera o estado do aplicativo em primeiro plano antes de começar a vigiar; assim, não precisa esperar você sair e abrir o app bloqueado novamente
+- **transições mais confiáveis** — atividades encerradas também são removidas do acompanhamento para evitar que um app antigo continue sendo tratado como o atual
+
 ## 0.7.5 — 2026-12-01 · pausas mais firmes e resumo semanal
 
 - **bloqueio mais resistente** — o serviço acompanha cada atividade em primeiro plano e tolera pequenas transições sem abrir uma brecha para reabrir apps bloqueados
