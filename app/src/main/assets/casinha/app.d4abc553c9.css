@@ -183,7 +183,7 @@ button,input,textarea{font:inherit;color:inherit;border:0;background:none;paddin
 /* 폭이 좁은 전화기: 채팅의 왼쪽 줄기만 가늘어진다 */
 .slim #cht{--cx:.2rem;--cs:calc(100vw - 22.2rem);--cw:calc(100vw - .4rem)}
 /* 가로로 넓은 화면 */
-@media(min-aspect-ratio:21/20){#ag{grid-template-columns:repeat(auto-fill,minmax(7.4rem,1fr))}.scr{grid-template:minmax(0,1fr)/minmax(0,1fr) 28rem}.pn{padding:2.4rem .8rem 1rem 2rem;overflow:hidden auto;isolation:isolate;background:var(--led,none) 0 100%/1.6rem 4.8rem repeat-x,var(--gn,var(--gp)) 0 0}.pn::before,#dec::before{right:auto;bottom:0;width:1rem;height:auto;background:var(--hnv,var(--hinv)) 0 0/1rem 1.6rem}.md,.dy,.liv,.got,#lpn{height:auto!important;align-content:start}.pn::after{content:"";position:absolute;z-index:-1;left:50%;bottom:3.9rem;width:15.6rem;height:12.4rem;margin-left:-7.8rem;background:var(--catp,none) 0 0/31.2rem 12.4rem;animation:bl 4.4s steps(1) infinite}@keyframes bl{96%{background-position:-15.6rem 0}}
+@media(min-aspect-ratio:21/20) and (min-width:760px){#ag{grid-template-columns:repeat(auto-fill,minmax(7.4rem,1fr))}.scr{grid-template:minmax(0,1fr)/minmax(0,1fr) 28rem}.pn{padding:2.4rem .8rem 1rem 2rem;overflow:hidden auto;isolation:isolate;background:var(--led,none) 0 100%/1.6rem 4.8rem repeat-x,var(--gn,var(--gp)) 0 0}.pn::before,#dec::before{right:auto;bottom:0;width:1rem;height:auto;background:var(--hnv,var(--hinv)) 0 0/1rem 1.6rem}.md,.dy,.liv,.got,#lpn{height:auto!important;align-content:start}.pn::after{content:"";position:absolute;z-index:-1;left:50%;bottom:3.9rem;width:15.6rem;height:12.4rem;margin-left:-7.8rem;background:var(--catp,none) 0 0/31.2rem 12.4rem;animation:bl 4.4s steps(1) infinite}@keyframes bl{96%{background-position:-15.6rem 0}}
  #dia[data-m=free] .pn::after,#cht[data-m=room] .pn::after,#set .pn::after,#cam .pn::after,#cal .pn::after{display:none}#bar:is([data-s="0"],[data-s="1"]){right:28rem}#dgr{display:none}#cal .dy{height:calc(100vh - 3.4rem)!important}#th{height:auto;grid-template-rows:none;grid-auto-flow:row;grid-template-columns:repeat(4,1fr)}#th canvas{width:100%;height:3.6rem}.fr{grid-template-rows:auto calc(100vh - 8rem)}#tray.two{grid-template-rows:none;grid-auto-flow:row;grid-template-columns:repeat(5,1fr);grid-auto-rows:4.4rem;overflow:hidden auto}#tray:not(.two){grid-template-rows:none;grid-auto-rows:max-content;gap:.8rem;overflow:hidden auto}#tray .ln{flex-wrap:wrap}#tray .cel{touch-action:pan-y}.txt{grid-template-columns:1fr}.txt textarea{height:9rem}.txt .bt{height:3.6rem}#fs{height:calc(100vh - 14rem)}.liv{grid-template-rows:auto auto 5rem}
  #dec{left:auto;top:0;width:28rem;height:auto;padding:2.4rem .8rem 1rem 2rem}#dec[inert]{transform:translateX(100%)}#dth{height:auto;flex-wrap:wrap;max-height:calc(100vh - 10rem);overflow:hidden auto}#dcl{flex-wrap:wrap;height:auto}#ded,#dsh,#drs{right:28rem}#drs{bottom:0}
  #kbk{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(auto-fill,2.6rem);grid-auto-rows:2.8rem;overflow:hidden auto}#kbk[data-n="1"]{flex-direction:column}.emg{grid-template:none/repeat(auto-fill,4.9rem);grid-auto-flow:row dense;grid-auto-rows:2.8rem}.emg:not(:last-child){border-right:0;padding-right:0;margin-right:0;border-bottom:.1rem solid #f0dcee;padding-bottom:.5rem;margin-bottom:.5rem}#kbk[data-n="2"]{grid-template-columns:repeat(3,1fr);grid-auto-rows:max-content}#cpn{left:2rem;grid-template-rows:8.6rem 3.6rem max(9.4rem,calc(100vh - 17rem))}#kbs .bt{height:3.6rem}#kbs{align-content:start}
@@ -239,7 +239,7 @@ button,input,textarea{font:inherit;color:inherit;border:0;background:none;paddin
 #tray .ln .cel.col{flex-grow:0}
 /* 필터와 액자는 옆으로 넘긴다. 자리가 높으면 여러 줄로 쌓는다 */
 #fs{display:grid;grid-auto-flow:column;grid-template-rows:repeat(auto-fill,4.9rem);grid-auto-columns:4rem;align-content:center;gap:.2rem;overflow:auto hidden;overscroll-behavior:contain;touch-action:pan-x}
-@media(min-aspect-ratio:21/20){
+@media(min-aspect-ratio:21/20) and (min-width:760px){
  #dia .fr{height:calc(100vh - 3.4rem)!important}
  #tray.two{grid-template-columns:repeat(5,1fr);grid-auto-rows:4.4rem}
  #tray.two.strips{grid-template-columns:repeat(3,1fr)}
@@ -261,7 +261,7 @@ button,input,textarea{font:inherit;color:inherit;border:0;background:none;paddin
 #tray .txt{grid-template-columns:minmax(0,1fr) 6rem;height:3.8rem}
 #tray .txt textarea{height:100%;min-height:0;border:.1rem solid transparent;border-image:var(--toolcell) 8 fill/.8rem;background:none;}
 #tray .txt .bt{height:100%;font:var(--f9)}
-@media(min-aspect-ratio:21/20){#tray .txt{height:max(3.8rem,50px)}}
+@media(min-aspect-ratio:21/20) and (min-width:760px){#tray .txt{height:max(3.8rem,50px)}}
 @media not all and (min-aspect-ratio:21/20){
  #dia[data-m=free]:has(#tray.penRow:not(.palette)){--ph:10.5rem}
 }
@@ -342,3 +342,14 @@ button,input,textarea{font:inherit;color:inherit;border:0;background:none;paddin
    e nunca vazam pela direita, mesmo com a unidade base maior. teto em vw,
    que o WebView acompanha direitinho (o problema era só o dvh). */
 #tc>.wn,#out>.wn{justify-self:center;margin-left:auto;margin-right:auto;max-width:calc(100vw - 1.6rem)}
+
+/* painéis no celular: no WebView do Android o aspecto da tela às vezes
+   é lido como largo mesmo em retrato, e aí o layout de paisagem entrava:
+   painel de 28rem do lado, palco espremido a zero e tudo cortado na
+   direita (diário, calendário e câmera bugados). o layout lado a lado
+   agora só entra com largura de desktop de verdade (min-width acima);
+   no celular os painéis ficam empilhados, palco em cima e painel embaixo,
+   inteiros e clicáveis. */
+.scr{max-width:100vw}
+.pn{max-width:100vw;box-sizing:border-box}
+.pn>*{max-width:min(36rem,100%)}
