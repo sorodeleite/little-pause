@@ -322,3 +322,8 @@ button,input,textarea{font:inherit;color:inherit;border:0;background:none;paddin
 #tc,#out{padding:.8rem;box-sizing:border-box}
 #tc>.wn,#out>.wn,.wn{max-width:calc(100vw - 1.6rem);max-height:calc(100dvh - 1.6rem);overflow:auto;box-sizing:border-box}
 #toast{max-width:calc(100vw - 1.6rem);box-sizing:border-box}
+
+/* o balãozinho de baixo não pode sumir atrás da barra de abas do app:
+   altura máxima menor e os botões sempre visíveis no fim dele */
+#tw{max-height:calc(100dvh - 10rem)}
+#ta{position:sticky;bottom:0;background:inherit}

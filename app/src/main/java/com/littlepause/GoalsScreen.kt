@@ -270,7 +270,21 @@ private fun Binder(collection: Map<String, Int>) {
                 Text("fichinhas que você já tem", color = Ink, fontSize = 13.sp)
                 owned.forEach { entry ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(entry.member.motif, fontSize = 12.sp)
+                        val thumb = rememberPhotocardPhoto(entry)
+                        if (thumb != null) {
+                            androidx.compose.foundation.Image(
+                                bitmap = thumb,
+                                contentDescription = entry.title,
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                modifier = Modifier
+                                    .padding(end = 2.dp)
+                                    .height(44.dp)
+                                    .aspectRatio(0.72f)
+                                    .clip(RoundedCornerShape(6.dp))
+                            )
+                        } else {
+                            Text(entry.member.motif, fontSize = 12.sp)
+                        }
                         Column(
                             Modifier.weight(1f).padding(horizontal = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(1.dp)
@@ -290,11 +304,12 @@ private fun Binder(collection: Map<String, Int>) {
 }
 
 /**
- * o card desenhado: cor e motivo da membro, nome, era, origem e raridade.
- * quando tiver foto, ela entra aqui no lugar do desenho.
+ * a face do card: a foto de verdade ocupando o card inteiro, com
+ * selinho de raridade e contagem por cima. se a foto faltar nos
+ * assets, cai no desenho de cor e motivo da membro.
  */
 @Composable
-private fun PhotocardFace(
+internal fun PhotocardFace(
     entry: PhotocardCatalogEntry,
     count: Int? = null,
     footer: String? = null,
@@ -304,12 +319,20 @@ private fun PhotocardFace(
     val shape = RoundedCornerShape(16.dp)
     val faceColor = Color(member.colorHex)
     val accentColor = Color(member.accentHex)
+    val photo = rememberPhotocardPhoto(entry)
     Box(
         modifier = Modifier.fillMaxWidth().aspectRatio(0.72f).clip(shape)
             .background(if (dimmed) Lilac else faceColor, shape)
             .border(2.dp, Paper, shape)
-            .stitchedBorder(color = Paper.copy(alpha = 0.8f), corner = 16.dp, inset = 4.dp)
     ) {
+        if (photo != null && !dimmed) {
+            androidx.compose.foundation.Image(
+                bitmap = photo,
+                contentDescription = entry.title,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         Column(
             modifier = Modifier.fillMaxSize().padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -335,122 +358,35 @@ private fun PhotocardFace(
                     )
                 }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(member.motif, fontSize = 34.sp, color = accentColor)
-                Text(
-                    member.displayName,
-                    color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
-                )
-                Text("illit ♡", color = Ink.copy(alpha = 0.65f), fontSize = 9.sp)
+            if (photo == null || dimmed) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(member.motif, fontSize = 34.sp, color = accentColor)
+                    Text(
+                        member.displayName,
+                        color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                    )
+                    Text("illit ♡", color = Ink.copy(alpha = 0.65f), fontSize = 9.sp)
+                }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = if (photo != null && !dimmed) {
+                    Modifier.background(Ink.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                } else Modifier
+            ) {
                 Text(
-                    entry.albumEra,
-                    color = Ink, fontSize = 9.sp, textAlign = TextAlign.Center
+                    if (photo != null && !dimmed) entry.title else entry.albumEra,
+                    color = if (photo != null && !dimmed) Paper else Ink,
+                    fontSize = 9.sp, textAlign = TextAlign.Center
                 )
                 Text(
                     footer ?: entry.origin.label,
-                    color = Ink.copy(alpha = 0.65f), fontSize = 8.sp, textAlign = TextAlign.Center
+                    color = if (photo != null && !dimmed) Paper.copy(alpha = 0.85f)
+                    else Ink.copy(alpha = 0.65f),
+                    fontSize = 8.sp, textAlign = TextAlign.Center
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun PhotocardBack() {
-    val shape = RoundedCornerShape(16.dp)
-    Box(
-        modifier = Modifier.fillMaxWidth().aspectRatio(0.72f).clip(shape)
-            .gingham(cell = 10.dp)
-            .border(2.dp, Paper, shape)
-            .stitchedBorder(color = Rose.copy(alpha = 0.7f), corner = 16.dp, inset = 4.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("୨୧", color = RoseDeep, fontSize = 26.sp)
-            Text("little pause", color = RoseDeep, fontSize = 9.sp)
-        }
-    }
-}
-
-/** o card virando: costas xadrez de um lado, a menina do outro. */
-@Composable
-private fun FlippingPhotocard(card: Photocard, revealed: Boolean, onClick: () -> Unit) {
-    val rotation by animateFloatAsState(
-        targetValue = if (revealed) 180f else 0f,
-        animationSpec = tween(durationMillis = 550),
-        label = "virada do card"
-    )
-    Box(
-        modifier = Modifier.clickable(enabled = !revealed) { onClick() }
-            .graphicsLayer {
-                rotationY = rotation
-                cameraDistance = 12f * density
-            }
-    ) {
-        if (rotation < 90f) {
-            PhotocardBack()
-        } else {
-            Box(Modifier.graphicsLayer { rotationY = 180f }) {
-                PhotocardFace(entry = card.entry)
-            }
-        }
-    }
-}
-
-/** a abertura do pacotinho, no céu índigo, virando um card por vez. */
-@Composable
-private fun PackOpening(cards: List<Photocard>, onClose: () -> Unit) {
-    var revealed by remember { mutableIntStateOf(0) }
-    Box(Modifier.fillMaxSize().indigoHearts()) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("seu pacotinho ♡", color = Paper, fontSize = 24.sp)
-                Text(
-                    if (revealed < cards.size) "toca no próximo card pra virar, um por um"
-                    else "prontinho! já estão guardados no seu binder",
-                    color = Lilac, fontSize = 11.sp
-                )
-            }
-            cards.chunked(3).forEachIndexed { rowIndex, rowCards ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    rowCards.forEachIndexed { columnIndex, card ->
-                        val index = rowIndex * 3 + columnIndex
-                        Box(
-                            Modifier.weight(1f)
-                                .rotate(if (index % 2 == 0) -1.5f else 1.5f)
-                        ) {
-                            FlippingPhotocard(
-                                card = card,
-                                revealed = index < revealed,
-                                onClick = { if (index == revealed) revealed += 1 }
-                            )
-                        }
-                    }
-                    repeat(3 - rowCards.size) { Box(Modifier.weight(1f)) }
-                }
-            }
-            if (revealed < cards.size) {
-                CushionButton(
-                    text = "virar o próximo (${revealed + 1} de ${cards.size})",
-                    onClick = { revealed += 1 }
-                )
-            } else {
-                val best = cards.maxByOrNull { it.rarity.ordinal }
-                if (best != null) {
-                    Text(
-                        "o mais raro do pacotinho: ${best.entry.title} · ${best.rarity.label} ♡",
-                        color = Butter, fontSize = 12.sp, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                CushionButton(text = "guardar no binder ♡", onClick = onClose)
-            }
-            Box(Modifier.height(4.dp))
         }
     }
 }

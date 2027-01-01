@@ -59,15 +59,10 @@ internal fun savePendingPacks(prefs: SharedPreferences, packs: Int) {
 }
 
 /*
- * o catálogo de photocards.
- *
- * a ideia é um dia ele virar a lista real e curada (dessas bases que
- * catalogam milhares de cards por álbum), mas sem baixar nem embutir
- * imagem de ninguém no repositório: aqui mora só a fichinha de cada
- * card — id, membro, álbum/era e origem. a foto, se um dia entrar,
- * vem da galeria dela, não da internet.
- *
- * a raridade nasce da origem, igual no mundo real dos photocards:
+ * o catálogo de photocards, com foto de verdade de cada card
+ * (assets/photocards/<id>.jpg, com o gêmeo .jpg.b64 em texto).
+ * são conjuntos completos das três eras — super real me, i'll like
+ * you e bomb — e a raridade nasce da origem, igual no mundo real:
  * inclusão de álbum é o card que todo mundo tem; lucky draw, fansign
  * e evento limitado são os que fazem a mão tremer.
  */
@@ -122,45 +117,83 @@ internal data class PhotocardCatalogEntry(
 ) {
     val rarity: PhotocardRarity get() = origin.rarity
     val title: String get() = "${member.displayName} · $albumEra"
+    val imageAsset: String get() = "photocards/$id.jpg"
 }
 
-/*
- * o catálogo inicial, pequenininho de propósito: uma fichinha de cada
- * origem para cada membro, nas eras que a gente já conhece.
- * para expandir com a lista real curada, é só acrescentar entradas aqui
- * (id único e estável, membro, álbum/era, origem) — o sorteio, a coleção
- * e o binder se ajeitam sozinhos.
- */
 internal val photocardCatalog: List<PhotocardCatalogEntry> = buildList {
-    val eras = listOf("super real me", "i'll like you", "bomb")
+    // cada conjunto completo das três eras, com foto de verdade em
+    // assets/photocards/<id>.jpg (e o .jpg.b64 gêmeo, pra subir como texto)
     PhotocardMember.entries.forEach { member ->
-        eras.forEachIndexed { index, era ->
-            add(
-                PhotocardCatalogEntry(
-                    id = "album-${index + 1}-${member.id}",
-                    member = member,
-                    albumEra = era,
-                    origin = PhotocardOrigin.Album
-                )
-            )
-        }
+        add(PhotocardCatalogEntry("album-1-${member.id}", member, "super real me", PhotocardOrigin.Album))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("album-1b-${member.id}", member, "super real me", PhotocardOrigin.Album))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("album-1c-${member.id}", member, "super real me", PhotocardOrigin.Album))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("album-2-${member.id}", member, "i'll like you", PhotocardOrigin.Album))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("album-3-${member.id}", member, "bomb", PhotocardOrigin.Album))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("album-3b-${member.id}", member, "bomb", PhotocardOrigin.Album))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("album-3c-${member.id}", member, "bomb", PhotocardOrigin.Album))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("weverse-1-${member.id}", member, "super real me", PhotocardOrigin.Weverse))
+    }
+    PhotocardMember.entries.forEach { member ->
         add(PhotocardCatalogEntry("weverse-${member.id}", member, "bomb", PhotocardOrigin.Weverse))
-        add(PhotocardCatalogEntry("gllit-${member.id}", member, "gllit", PhotocardOrigin.Gllit))
-        add(PhotocardCatalogEntry("merch-${member.id}", member, "merch", PhotocardOrigin.Merch))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("weverse-3b-${member.id}", member, "bomb", PhotocardOrigin.Weverse))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("gllit-${member.id}", member, "bomb", PhotocardOrigin.Gllit))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("merch-${member.id}", member, "bomb", PhotocardOrigin.Merch))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("pob-1-${member.id}", member, "super real me", PhotocardOrigin.PobLoja))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("pob-2-${member.id}", member, "i'll like you", PhotocardOrigin.PobLoja))
+    }
+    PhotocardMember.entries.forEach { member ->
         add(PhotocardCatalogEntry("pob-${member.id}", member, "bomb", PhotocardOrigin.PobLoja))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("lucky-2-${member.id}", member, "i'll like you", PhotocardOrigin.LuckyDraw))
+    }
+    PhotocardMember.entries.forEach { member ->
         add(PhotocardCatalogEntry("lucky-${member.id}", member, "bomb", PhotocardOrigin.LuckyDraw))
-        add(PhotocardCatalogEntry("fansign-${member.id}", member, "bomb", PhotocardOrigin.Fansign))
-        add(PhotocardCatalogEntry("evento-${member.id}", member, "evento", PhotocardOrigin.Evento))
-        add(
-            PhotocardCatalogEntry(
-                "limitado-${member.id}", member, "evento limitado", PhotocardOrigin.EventoLimitado
-            )
-        )
-        add(
-            PhotocardCatalogEntry(
-                "aniversario-${member.id}", member, "aniversário", PhotocardOrigin.Aniversario
-            )
-        )
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("lucky-3b-${member.id}", member, "bomb", PhotocardOrigin.LuckyDraw))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("fansign-1-${member.id}", member, "super real me", PhotocardOrigin.Fansign))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("fansign-${member.id}", member, "i'll like you", PhotocardOrigin.Fansign))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("evento-${member.id}", member, "super real me", PhotocardOrigin.Evento))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("evento-3-${member.id}", member, "bomb", PhotocardOrigin.Evento))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("limitado-${member.id}", member, "bomb", PhotocardOrigin.EventoLimitado))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("aniversario-${member.id}", member, "bomb", PhotocardOrigin.Aniversario))
     }
 }
 
