@@ -83,7 +83,7 @@ fun AppDailyLimitsCard() {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("limites diários por app ♡", fontSize = 16.sp, color = Ink)
+                    Text("limites diários por app 𖹭", fontSize = 16.sp, color = Ink)
                     Text("tempo acumulado em todas as sessões do dia", fontSize = 11.sp, color = Muted)
                 }
                 TextButton(onClick = { picker = true; query = "" }) {
@@ -91,7 +91,7 @@ fun AppDailyLimitsCard() {
                 }
             }
             if (limits.isEmpty()) {
-                Text("nenhum limite configurado ainda ♡", color = Muted, fontSize = 12.sp)
+                Text("nenhum limite configurado ainda 𖹭", color = Muted, fontSize = 12.sp)
             }
             limits.forEach { (pkg, value) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -108,7 +108,7 @@ fun AppDailyLimitsCard() {
                     }
                 }
             }
-            Text("ao atingir o limite, o app entra na pausa até o próximo dia ♡", color = Muted, fontSize = 10.sp)
+            Text("ao atingir o limite, o app entra na pausa até o próximo dia 𖹭", color = Muted, fontSize = 10.sp)
         }
     }
 
@@ -117,7 +117,7 @@ fun AppDailyLimitsCard() {
             onDismissRequest = { picker = false },
             containerColor = Paper,
             shape = RoundedCornerShape(24.dp),
-            title = { Text("escolha um aplicativo ♡", color = Ink) },
+            title = { Text("escolha um aplicativo 𖹭", color = Ink) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(

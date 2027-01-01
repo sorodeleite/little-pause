@@ -319,7 +319,7 @@ class AppBlockingService : Service() {
             text(messageFor(label, dailyLimitReached), 13f, MUTED, center = true, top = 10)
                 .also { overlayLabel = it }
         )
-        column.addView(text("♡", 34f, ROSE, center = true, top = 18))
+        column.addView(text("𖹭", 34f, ROSE, center = true, top = 18))
         column.addView(
             text("respira comigo...", 12f, ROSE_DEEP, center = true, top = 6)
                 .also { overlayTimer = it }
@@ -341,7 +341,7 @@ class AppBlockingService : Service() {
         column.addView(escape, buttonParams(top = 8))
 
         column.addView(
-            text("se continuar, essa pausa volta em 1 minuto ♡", 10f, MUTED, center = true, top = 14)
+            text("se continuar, essa pausa volta em 1 minuto 𖹭", 10f, MUTED, center = true, top = 14)
         )
 
         root.addView(
@@ -384,7 +384,7 @@ class AppBlockingService : Service() {
     }
 
     private fun messageFor(label: String, dailyLimitReached: Boolean): String = if (dailyLimitReached) {
-        "o tempinho de hoje de «$label» já foi. amanhã ele volta cheio de novidades ♡"
+        "o tempinho de hoje de «$label» já foi. amanhã ele volta cheio de novidades 𖹭"
     } else {
         "«$label» fica quietinho por enquanto. você escolheu esse horário para respirar."
     }
@@ -398,7 +398,7 @@ class AppBlockingService : Service() {
             override fun run() {
                 remaining -= 1
                 if (remaining <= 0) {
-                    overlayTimer?.text = "prontinho ♡"
+                    overlayTimer?.text = "prontinho 𖹭"
                     setActionsEnabled(true)
                     countdownTask = null
                     return
@@ -528,7 +528,7 @@ class AppBlockingService : Service() {
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_heart_notification)
             .setContentTitle("little pause")
-            .setContentText("seu cantinho de foco está ativo ♡")
+            .setContentText("seu cantinho de foco está ativo 𖹭")
             .setContentIntent(openApp)
             .setOngoing(true)
             .build()
