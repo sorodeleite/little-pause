@@ -78,9 +78,9 @@ private fun LittlePauseTheme(content: @Composable () -> Unit) {
 }
 
 internal enum class PauseTab(val label: String, val mark: String) {
-    Casinha("casinha", "⌂"),
+    Casinha("casinha", "♥"),
     Hoje("hoje", "♡"),
-    Metas("metas", "✿"),
+    Metas("metas", "★"),
     Pausas("pausas", "☁")
 }
 
@@ -94,11 +94,12 @@ private fun LittlePauseApp() {
 
     // se a pausa estava ligada e o serviço cochilou, volta a vigiar ao abrir o app
     LaunchedEffect(Unit) {
+        loadPixelFont(context)
         if (KeepAlive.isBlockingEnabled(context)) KeepAlive.start(context)
     }
 
     Scaffold(
-        containerColor = Indigo,
+        containerColor = Cream,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = { PauseBottomBar(tab) { tab = it } }
     ) { padding ->
@@ -148,11 +149,12 @@ private fun PauseBottomBar(selected: PauseTab, onSelect: (PauseTab) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
-                    Text(item.mark, color = if (active) Paper else RoseDeep, fontSize = 14.sp)
+                    Text(item.mark, color = if (active) Paper else RoseDeep, fontSize = 14.sp, fontFamily = PixelFont)
                     Text(
                         item.label,
                         color = if (active) Paper else Muted,
                         fontSize = 10.sp,
+                        fontFamily = PixelFont,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
                     )
                 }

@@ -60,15 +60,15 @@ internal fun HomeScreen(
     ) { }
 
     Column(
-        modifier = Modifier.fillMaxSize().indigoHearts().padding(horizontal = 16.dp)
+        modifier = Modifier.fillMaxSize().gridPaper().padding(horizontal = 16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("00.  ( a pausa mais fofa )  ˚♡", color = Lilac, fontSize = 11.sp, fontFamily = PixelFont)
-                PixelText("little pause", color = Paper, size = 30)
+                Text("00.  ( a pausa mais fofa )  ˚♡", color = Muted, fontSize = 11.sp, fontFamily = PixelFont)
+                PixelText("little pause", color = Ink, size = 30)
             }
             Box(
                 modifier = Modifier.size(44.dp).background(Blush, CircleShape),
@@ -85,7 +85,7 @@ internal fun HomeScreen(
         ) {
             item {
                 SoftCard(container = Sand) {
-                    Text("um cantinho para respirar  ✧", color = Ink, fontSize = 15.sp)
+                    Text("um cantinho para respirar  ♡", color = Ink, fontSize = 15.sp)
                     Text(
                         "o little pause segura os apps que você escolheu, só nos horários que você escolheu. " +
                             "sem sermão, sem contagem regressiva na cara.",
@@ -118,8 +118,8 @@ internal fun HomeScreen(
                         textAlign = TextAlign.Center)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Pill("♡ pausa", Modifier.weight(1f), active = blockingEnabled)
-                        Pill("✿ metas", Modifier.weight(1f), onClick = onOpenGoals)
-                        Pill("✧ horários", Modifier.weight(1f), onClick = onOpenPause)
+                        Pill("★ metas", Modifier.weight(1f), onClick = onOpenGoals)
+                        Pill("☁ horários", Modifier.weight(1f), onClick = onOpenPause)
                     }
                 }
             }

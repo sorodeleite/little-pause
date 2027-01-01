@@ -50,20 +50,20 @@ import kotlinx.coroutines.delay
  * o texto é ameixa, nunca preto.
  */
 
-val Paper = Color(0xFFFFFDF6)
-val Cream = Color(0xFFFFF0F5)
-val Blush = Color(0xFFFDEBF2)
-val Lilac = Color(0xFFE3D7F5)
-val Sand = Color(0xFFFFF8EE)
-val Ink = Color(0xFF4A2B4F)
-val Muted = Color(0xFF8A6B84)
-val Rose = Color(0xFFF27CA7)
-val RoseDeep = Color(0xFFE94F8A)
-val Line = Color(0xFFF3C6D8)
+val Paper = Color(0xFFFFFDF8)
+val Cream = Color(0xFFFFE4F0)
+val Blush = Color(0xFFFFE4F0)
+val Lilac = Color(0xFFF0DCEE)
+val Sand = Color(0xFFFFFDF8)
+val Ink = Color(0xFF5A3068)
+val Muted = Color(0xFF8C5494)
+val Rose = Color(0xFFF27CB4)
+val RoseDeep = Color(0xFFE0408A)
+val Line = Color(0xFFE0B8D4)
 
 val Indigo = Color(0xFF2B2A5E)
 val IndigoSoft = Color(0xFF4A3F7A)
-val Lavender = Color(0xFFC9B8E8)
+val Lavender = Color(0xFFD8C4E6)
 val Mint = Color(0xFF9ADBCB)
 val MintDeep = Color(0xFF3E8E7E)
 val Butter = Color(0xFFF7D774)
@@ -88,6 +88,19 @@ fun Modifier.stitchedBorder(
             width = 1.2.dp.toPx(),
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))
         )
+    )
+}
+
+/** a segunda linhazinha rosa por dentro da borda, igual às janelinhas da casinha. */
+fun Modifier.doubleBorder(corner: Dp = 14.dp, inset: Dp = 4.dp): Modifier = drawWithContent {
+    drawContent()
+    val insetPx = inset.toPx()
+    drawRoundRect(
+        color = Color(0xFFF0C8DE),
+        topLeft = Offset(insetPx, insetPx),
+        size = Size(size.width - insetPx * 2, size.height - insetPx * 2),
+        cornerRadius = CornerRadius((corner - inset).toPx()),
+        style = Stroke(width = 1.6.dp.toPx())
     )
 }
 
@@ -127,6 +140,26 @@ private fun DrawScope.drawLittleHeart(center: Offset, radius: Float, color: Colo
     drawPath(path, color)
 }
 
+/**
+ * o fundo da casinha de verdade: papel quadriculado lilás clarinho,
+ * degradê de #f6e4fb pra #d9c2f0 com a gradezinha branca por cima.
+ */
+fun Modifier.gridPaper(): Modifier = drawWithContent {
+    drawRect(Brush.verticalGradient(listOf(Color(0xFFF6E4FB), Color(0xFFD9C2F0))))
+    val step = 22.dp.toPx()
+    var x = step
+    while (x < size.width) {
+        drawLine(Color.White.copy(alpha = 0.55f), Offset(x, 0f), Offset(x, size.height), 1.2f)
+        x += step
+    }
+    var y = step
+    while (y < size.height) {
+        drawLine(Color.White.copy(alpha = 0.55f), Offset(0f, y), Offset(size.width, y), 1.2f)
+        y += step
+    }
+    drawContent()
+}
+
 /** o céu índigo da casinha, com coraçõezinhos apagados de papel de parede. */
 fun Modifier.indigoHearts(): Modifier = drawWithContent {
     drawRect(Brush.verticalGradient(listOf(Indigo, IndigoSoft)))
@@ -152,16 +185,16 @@ fun SoftCard(
     container: Color = Paper,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(14.dp)
     Box(modifier = modifier.padding(bottom = 5.dp)) {
       Box(Modifier.matchParentSize().offset(y = 5.dp)
-          .background(Rose.copy(alpha = 0.35f), shape))
+          .background(Color(0xFFD8C4E6), shape))
       Box(
         modifier = Modifier.fillMaxWidth()
             .clip(shape)
             .background(container, shape)
-            .border(1.6.dp, Rose.copy(alpha = 0.65f), shape)
-            .stitchedBorder(corner = 22.dp)
+            .border(2.dp, Color(0xFFE0B8D4), shape)
+            .doubleBorder(corner = 14.dp)
       ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(18.dp),
@@ -186,8 +219,8 @@ fun CushionButton(
     contentColor: Color = Paper,
     enabled: Boolean = true
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    Box(modifier = modifier.padding(bottom = 4.dp)) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(modifier = modifier.padding(bottom = 5.dp)) {
         Box(
             Modifier.matchParentSize().offset(y = 4.dp)
                 .background(if (enabled) shadow else Lavender, shape)
@@ -197,7 +230,7 @@ fun CushionButton(
                 .fillMaxWidth()
                 .clip(shape)
                 .background(if (enabled) container else Lilac, shape)
-                .border(1.2.dp, if (enabled) shadow.copy(alpha = 0.6f) else Lavender, shape)
+                .border(2.dp, if (enabled) Color(0xFFA0306C).copy(alpha = 0.55f) else Lavender, shape)
                 .then(if (enabled) Modifier.clickable { onClick() } else Modifier)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center
@@ -306,7 +339,30 @@ fun GentleConfirmDialog(
 
 /* ---- segunda passada: o quartinho da referência, desenhado em Compose ---- */
 
-val PixelFont = androidx.compose.ui.text.font.FontFamily.Monospace
+var PixelFont by androidx.compose.runtime.mutableStateOf<androidx.compose.ui.text.font.FontFamily>(
+    androidx.compose.ui.text.font.FontFamily.Monospace
+)
+
+/**
+ * carrega a Galmuri (a fonte pixel da casinha) do arquivo em base64 nos
+ * assets e troca a PixelFont por ela. o Android não lê woff2, então a
+ * cópia em assets/casinha/fonts/Galmuri11.ttf.b64 é um ttf recortado
+ * (latim + acentos + coraçãozinho) codificado em texto.
+ */
+fun loadPixelFont(context: android.content.Context) {
+    runCatching {
+        val encoded = context.assets.open("casinha/fonts/Galmuri11.ttf.b64")
+            .bufferedReader().use { it.readText() }
+        val bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+        val file = java.io.File(context.cacheDir, "Galmuri11.ttf")
+        if (!file.exists() || file.length() != bytes.size.toLong()) {
+            file.writeBytes(bytes)
+        }
+        PixelFont = androidx.compose.ui.text.font.FontFamily(
+            androidx.compose.ui.text.font.Font(file)
+        )
+    }
+}
 
 @Composable
 fun PixelText(text: String, color: Color = Ink, size: Int = 26, modifier: Modifier = Modifier) {

@@ -70,14 +70,14 @@ internal fun GoalsScreen(prefs: SharedPreferences) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().indigoHearts().padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxSize().gridPaper().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(top = 16.dp, bottom = 22.dp)
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                PixelText("as metas ✿", color = Paper, size = 28)
-                Text("meta batida vira pacotinho de photocard, simples assim", color = Lilac, fontSize = 11.sp)
+                PixelText("as metas ★", color = Ink, size = 28)
+                Text("meta batida vira pacotinho de photocard, simples assim", color = Muted, fontSize = 11.sp)
             }
         }
 

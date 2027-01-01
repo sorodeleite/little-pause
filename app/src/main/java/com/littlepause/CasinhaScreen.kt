@@ -46,12 +46,12 @@ internal fun CasinhaScreen(active: Boolean) {
         webView?.goBack()
     }
 
-    Box(Modifier.fillMaxSize().background(Indigo)) {
+    Box(Modifier.fillMaxSize().gridPaper()) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { context ->
                 WebView(context).apply {
-                    setBackgroundColor(android.graphics.Color.parseColor("#2B2A5E"))
+                    setBackgroundColor(android.graphics.Color.parseColor("#F6E4FB"))
                     settings.apply {
                         javaScriptEnabled = true
                         domStorageEnabled = true
@@ -61,8 +61,14 @@ internal fun CasinhaScreen(active: Boolean) {
                         setSupportZoom(true)
                         builtInZoomControls = true
                         displayZoomControls = false
-                        useWideViewPort = true
-                        loadWithOverviewMode = true
+                        // sem viewport larga nem zoom inicial: a página tem
+                        // meta viewport própria e os painéis dela são
+                        // dimensionados pra largura exata da tela; com
+                        // overview o WebView abria ampliado e cortava as
+                        // bordas dos painéis
+                        useWideViewPort = false
+                        loadWithOverviewMode = false
+                        textZoom = 100
                         cacheMode = WebSettings.LOAD_DEFAULT
                         // a cópia local mora nos assets do app
                         allowFileAccess = true
@@ -107,6 +113,7 @@ internal fun CasinhaScreen(active: Boolean) {
                             }
                         }
                     }
+                    setInitialScale(100)
                     loadUrl(CASINHA_URL)
                     webView = this
                 }
@@ -120,13 +127,13 @@ internal fun CasinhaScreen(active: Boolean) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 CircularProgressIndicator(color = Rose)
-                Text("abrindo a casinha... ♡", color = Blush, fontSize = 13.sp, fontFamily = PixelFont)
+                Text("abrindo a casinha... ♡", color = Muted, fontSize = 13.sp, fontFamily = PixelFont)
             }
         }
 
         if (failed) {
             Box(
-                modifier = Modifier.fillMaxSize().indigoHearts().padding(24.dp),
+                modifier = Modifier.fillMaxSize().gridPaper().padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
                 SoftCard {
