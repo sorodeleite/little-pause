@@ -67,7 +67,7 @@ internal fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("00.  ( a pausa mais fofa )  ˚♡", color = Muted, fontSize = 11.sp, fontFamily = PixelFont)
+                Text("00.  ( a pausa mais fofa )  ˚𖹭", color = Muted, fontSize = 11.sp, fontFamily = PixelFont)
                 PixelText("little pause", color = Ink, size = 30)
             }
             Box(
@@ -85,7 +85,7 @@ internal fun HomeScreen(
         ) {
             item {
                 SoftCard(container = Sand) {
-                    Text("um cantinho para respirar  ♡", color = Ink, fontSize = 15.sp)
+                    Text("um cantinho para respirar  𖹭", color = Ink, fontSize = 15.sp)
                     Text(
                         "o little pause segura os apps que você escolheu, só nos horários que você escolheu. " +
                             "sem sermão, sem contagem regressiva na cara.",
@@ -109,15 +109,15 @@ internal fun HomeScreen(
                             .stitchedBorder(corner = 14.dp, inset = 4.dp)
                             .clickable { onOpenGoals() }
                             .padding(horizontal = 12.dp, vertical = 8.dp)) {
-                            Text("redecorar ♡", color = Ink, fontSize = 11.sp,
+                            Text("redecorar 𖹭", color = Ink, fontSize = 11.sp,
                                 fontFamily = PixelFont, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Text("devagarinho, você tá indo bem ♡", color = RoseDeep, fontSize = 11.sp,
+                    Text("devagarinho, você tá indo bem 𖹭", color = RoseDeep, fontSize = 11.sp,
                         fontFamily = PixelFont, modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.Center)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill("♡ pausa", Modifier.weight(1f), active = blockingEnabled)
+                        Pill("𖹭 pausa", Modifier.weight(1f), active = blockingEnabled)
                         Pill("★ metas", Modifier.weight(1f), onClick = onOpenGoals)
                         Pill("☁ horários", Modifier.weight(1f), onClick = onOpenPause)
                     }
@@ -129,7 +129,7 @@ internal fun HomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
-                                if (blockingEnabled) "a pausa está de pé ♡" else "a pausa está descansando",
+                                if (blockingEnabled) "a pausa está de pé 𖹭" else "a pausa está descansando",
                                 color = Ink, fontSize = 16.sp
                             )
                             Text(
@@ -154,7 +154,7 @@ internal fun HomeScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     SectionHeader(
-                        title = "little reminders  ♡",
+                        title = "little reminders  𖹭",
                         detail = "recadinhos para acompanhar seu dia",
                         action = {
                             TextButton(onClick = { showEditor = true }) {
@@ -165,7 +165,7 @@ internal fun HomeScreen(
                     if (reminders.isEmpty()) {
                         SoftCard {
                             Text("nenhum recadinho ainda", color = Ink, fontSize = 13.sp)
-                            Text("adicione uma mensagem, uma data e um horário ♡", color = Muted, fontSize = 11.sp)
+                            Text("adicione uma mensagem, uma data e um horário 𖹭", color = Muted, fontSize = 11.sp)
                         }
                     } else {
                         reminders.forEach { reminder ->
@@ -192,7 +192,7 @@ internal fun HomeScreen(
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        if (reminder.enabled) "lembrete ativado ♡" else "pausado",
+                                        if (reminder.enabled) "lembrete ativado 𖹭" else "pausado",
                                         color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f)
                                     )
                                     TextButton(onClick = {
@@ -211,7 +211,7 @@ internal fun HomeScreen(
 
             item {
                 Text(
-                    "feito com carinho, para os seus dias ♡",
+                    "feito com carinho, para os seus dias 𖹭",
                     color = Muted, fontSize = 11.sp,
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center
@@ -225,7 +225,7 @@ internal fun HomeScreen(
             onDismissRequest = { showEditor = false },
             containerColor = Paper,
             shape = RoundedCornerShape(24.dp),
-            title = { Text("um recadinho para você ♡", color = Ink) },
+            title = { Text("um recadinho para você 𖹭", color = Ink) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(

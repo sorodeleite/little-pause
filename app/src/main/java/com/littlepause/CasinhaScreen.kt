@@ -23,6 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -37,13 +39,24 @@ private const val CASINHA_URL = "file:///android_asset/casinha/index.html"
 
 @Composable
 internal fun CasinhaScreen(active: Boolean) {
+    // a casinha só acorda depois do toque no botãozinho: assim ela
+    // pode abrir o app só pras metinhas sem a música começar sozinha.
+    // o estado é só da sessão (remember): trocar de aba e voltar
+    // mantém a casinha aberta como estava, fechar o app volta pra
+    // telinha de entrada
+    var entered by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
 
     // o voltar do Android passeia pelo site antes de sair da aba
-    BackHandler(enabled = active && webView?.canGoBack() == true) {
+    BackHandler(enabled = active && entered && webView?.canGoBack() == true) {
         webView?.goBack()
+    }
+
+    if (!entered) {
+        CasinhaEntry(onEnter = { entered = true })
+        return
     }
 
     Box(Modifier.fillMaxSize().gridPaper()) {
@@ -127,7 +140,7 @@ internal fun CasinhaScreen(active: Boolean) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 CircularProgressIndicator(color = Rose)
-                Text("abrindo a casinha... ♡", color = Muted, fontSize = 13.sp, fontFamily = PixelFont)
+                Text("abrindo a casinha... 𖹭", color = Muted, fontSize = 13.sp, fontFamily = PixelFont)
             }
         }
 
@@ -143,7 +156,7 @@ internal fun CasinhaScreen(active: Boolean) {
                         color = Muted, fontSize = 12.sp
                     )
                     CushionButton(
-                        text = "tentar de novo ♡",
+                        text = "tentar de novo 𖹭",
                         onClick = {
                             failed = false
                             loading = true
@@ -152,6 +165,49 @@ internal fun CasinhaScreen(active: Boolean) {
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * a telinha de entrada da casinha: xadrez rosa, cartão branquinho
+ * com lacinho e o botãozinho de entrar. enquanto ela não toca,
+ * o WebView nem nasce, então nenhum som escapa.
+ */
+@Composable
+private fun CasinhaEntry(onEnter: () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxSize().gingham(cell = 16.dp).padding(28.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        SoftCard {
+            Text(
+                "୨୧",
+                color = RoseDeep,
+                fontSize = 22.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
+            Text(
+                "casinha",
+                color = Ink,
+                fontSize = 44.sp,
+                fontFamily = FontFamily.Cursive,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
+            Text(
+                "ela tá quietinha esperando você 𖹭",
+                color = Muted,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
+            CushionButton(
+                text = "entrar na casinha 𖹭",
+                onClick = onEnter
+            )
         }
     }
 }

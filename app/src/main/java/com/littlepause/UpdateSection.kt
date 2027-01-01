@@ -48,15 +48,15 @@ internal fun UpdateSection() {
     SoftCard(container = if (state.hasUpdate) Blush else Paper) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("atualizações ♡", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text("atualizações 𖹭", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Text(
                     when {
                         state.checking -> "procurando uma versão nova no github…"
                         state.downloading -> "baixando a versão ${state.latestVersion}… ${state.progress}%"
                         state.error.isNotEmpty() -> state.error
-                        state.downloaded -> "a v${state.latestVersion} está baixada e pronta pra instalar ♡"
+                        state.downloaded -> "a v${state.latestVersion} está baixada e pronta pra instalar 𖹭"
                         state.hasUpdate -> "a v${state.latestVersion} já está disponível"
-                        state.latestVersion.isNotEmpty() -> "você está na versão mais nova ♡  (v${state.currentVersion})"
+                        state.latestVersion.isNotEmpty() -> "você está na versão mais nova 𖹭  (v${state.currentVersion})"
                         else -> "versão ${state.currentVersion} · veja as novidades e atualize por aqui"
                     },
                     color = Muted, fontSize = 11.sp
@@ -196,7 +196,7 @@ private fun UpdateDialog(onClose: () -> Unit) {
                     )
                 }
                 if (state.recent.size > 1) {
-                    Text("versões recentes ♡", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text("versões recentes 𖹭", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     state.recent.take(5).forEach { release ->
                         RecentRelease(release)
                     }

@@ -1,6 +1,8 @@
 package com.littlepause
 
 import android.content.Context
+import android.content.Intent
+import android.widget.Toast
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -40,15 +42,62 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 class MainActivity : ComponentActivity() {
+    // token que sobe a cada link de metinha aplicado: a aba metas
+    // observa e relê as metas, sem reprocessar o mesmo link
+    private var goalLinkToken by mutableStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // desenha atrás das barras do sistema e deixa o Compose cuidar dos espaços
         enableEdgeToEdge()
+        // link que abriu o app: só aplica na criação de verdade.
+        // girar a tela recria a activity com savedInstanceState, e aí
+        // o mesmo intent não pode bater a meta de novo
+        if (savedInstanceState == null) handleGoalLink(intent)
         setContent {
             LittlePauseTheme {
-                LittlePauseApp()
+                LittlePauseApp(goalLinkToken = goalLinkToken)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleGoalLink(intent)
+    }
+
+    /**
+     * littlepause://meta?acao=adicionar&titulo=... cria a metinha,
+     * acao=bater marca como batida (e rende o pacotinho, pela mesma
+     * regra do botão) e acao=abrir só mostra a aba metas.
+     * &dificuldade=facil|media|dificil define o nível da metinha e,
+     * com ele, a qualidade do pacotinho que ela rende.
+     * o título vem url-encoded; getQueryParameter já decodifica
+     * acentos e espaços.
+     */
+    private fun handleGoalLink(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme != "littlepause" || data.host != "meta") return
+        val prefs = getSharedPreferences(KeepAlive.PREFS, Context.MODE_PRIVATE)
+        val title = data.getQueryParameter("titulo")?.take(120)
+        val outcome = applyGoalLink(
+            prefs,
+            data.getQueryParameter("acao"),
+            title,
+            parseGoalDifficulty(data.getQueryParameter("dificuldade"))
+        )
+        goalLinkToken += 1
+        val message = when (outcome) {
+            GoalLinkOutcome.Added -> "metinha adicionada 𖹭"
+            GoalLinkOutcome.AlreadyOpen -> "essa metinha já tá aqui 𖹭"
+            GoalLinkOutcome.Completed -> "meta batida, pacotinho seu 𖹭"
+            GoalLinkOutcome.AlreadyDone -> "essa já foi batida 𖹭 sem pacotinho repetido"
+            GoalLinkOutcome.NotFound -> "não achei essa metinha por aqui 𖹭"
+            GoalLinkOutcome.MissingTitle -> "o link veio sem o nome da metinha 𖹭"
+            GoalLinkOutcome.Opened -> "suas metinhas 𖹭"
+        }
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 }
 
@@ -78,23 +127,31 @@ private fun LittlePauseTheme(content: @Composable () -> Unit) {
 }
 
 internal enum class PauseTab(val label: String, val mark: String) {
-    Casinha("casinha", "♥"),
-    Hoje("hoje", "♡"),
+    Casinha("casinha", "𖹭"),
+    Hoje("hoje", "𖹭"),
     Metas("metas", "★"),
     Pausas("pausas", "☁")
 }
 
 @Composable
-private fun LittlePauseApp() {
+private fun LittlePauseApp(goalLinkToken: Int = 0) {
     val context = LocalContext.current
     val prefs = remember {
         context.getSharedPreferences(KeepAlive.PREFS, Context.MODE_PRIVATE)
     }
-    var tab by remember { mutableStateOf(PauseTab.Casinha) }
+    var tab by remember {
+        mutableStateOf(if (goalLinkToken > 0) PauseTab.Metas else PauseTab.Casinha)
+    }
+
+    // link de metinha com o app aberto: pula pra aba metas
+    LaunchedEffect(goalLinkToken) {
+        if (goalLinkToken > 0) tab = PauseTab.Metas
+    }
 
     // se a pausa estava ligada e o serviço cochilou, volta a vigiar ao abrir o app
     LaunchedEffect(Unit) {
         loadPixelFont(context)
+        loadAppleEmojiFont(context)
         if (KeepAlive.isBlockingEnabled(context)) KeepAlive.start(context)
     }
 
@@ -116,7 +173,7 @@ private fun LittlePauseApp() {
                     onOpenPause = { tab = PauseTab.Pausas }
                 )
 
-                PauseTab.Metas -> GoalsScreen(prefs = prefs)
+                PauseTab.Metas -> GoalsScreen(prefs = prefs, refreshToken = goalLinkToken)
 
                 PauseTab.Pausas -> PauseScreen(
                     prefs = prefs,

@@ -131,7 +131,7 @@ fun BlockSchedulesCard(onChanged: () -> Unit = {}) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("horários de bloqueio  ♡", color = ScheduleInk, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                    Text("horários de bloqueio  𖹭", color = ScheduleInk, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                     Text("crie quantas pausas precisar, para apps diferentes", color = ScheduleMuted, fontSize = 11.sp)
                 }
                 TextButton(onClick = { openEditor(null) }) { Text("+ horário", color = ScheduleRose) }
@@ -139,7 +139,7 @@ fun BlockSchedulesCard(onChanged: () -> Unit = {}) {
             if (schedules.isEmpty()) {
                 Column(Modifier.fillMaxWidth().background(ScheduleBlush, RoundedCornerShape(7.dp)).padding(15.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("♡", color = ScheduleRose, fontSize = 22.sp)
+                    Text("𖹭", color = ScheduleRose, fontSize = 22.sp)
                     Text("nenhum horário por aqui ainda", color = ScheduleInk, fontSize = 13.sp)
                     Text("adicione um período e escolha quais aplicativos entram na pausa", color = ScheduleMuted, fontSize = 10.sp)
                 }
@@ -175,7 +175,7 @@ fun BlockSchedulesCard(onChanged: () -> Unit = {}) {
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (schedules.isEmpty()) "nenhuma pausa montada ainda ♡"
+                    if (schedules.isEmpty()) "nenhuma pausa montada ainda 𖹭"
                     else "${schedules.count { it.enabled }} pausa(s) ativa(s) · os apps escolhidos ficam quietinhos nesses horários",
                     color = ScheduleMuted, fontSize = 10.sp
                 )
@@ -186,7 +186,7 @@ fun BlockSchedulesCard(onChanged: () -> Unit = {}) {
     if (showEditor) {
         AlertDialog(
             onDismissRequest = { showEditor = false },
-            title = { Text(if (editingId == null) "novo horário de pausa  ♡" else "editar horário  ♡", color = ScheduleInk) },
+            title = { Text(if (editingId == null) "novo horário de pausa  𖹭" else "editar horário  𖹭", color = ScheduleInk) },
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("dias da semana", color = ScheduleInk, fontSize = 12.sp, fontWeight = FontWeight.Medium)

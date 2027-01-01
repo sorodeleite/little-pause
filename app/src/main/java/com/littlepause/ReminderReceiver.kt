@@ -17,11 +17,11 @@ class ReminderReceiver : BroadcastReceiver() {
                 NotificationChannel(channelId, "Recadinhos", NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
-        val title = intent.getStringExtra("reminder_title") ?: "um recadinho para você ♡"
+        val title = intent.getStringExtra("reminder_title") ?: "um recadinho para você 𖹭"
         val id = intent.getLongExtra("reminder_id", System.currentTimeMillis()).hashCode()
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_heart_notification)
-            .setContentTitle("little pause  ♡")
+            .setContentTitle("little pause  𖹭")
             .setContentText(title)
             .setStyle(NotificationCompat.BigTextStyle().bigText(title))
             .setAutoCancel(true)

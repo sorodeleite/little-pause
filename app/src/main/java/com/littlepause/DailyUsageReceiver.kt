@@ -47,9 +47,9 @@ class DailyUsageReceiver : BroadcastReceiver() {
         }
 
         val isSunday = today.dayOfWeek == DayOfWeek.SUNDAY
-        val title = if (isSunday) "little pause  ♡  seu resumo da semana" else "little pause  ♡  seu dia em números"
+        val title = if (isSunday) "little pause  𖹭  seu resumo da semana" else "little pause  𖹭  seu dia em números"
         val message = if (!usageAllowed) {
-            "Ative o acesso ao uso nas configurações do Android para receber seu resumo de tempo de tela ♡"
+            "Ative o acesso ao uso nas configurações do Android para receber seu resumo de tempo de tela 𖹭"
         } else {
             val encouragement = dailyEncouragement(prefs, today, totalMillis)
             if (isSunday) {
@@ -86,18 +86,18 @@ class DailyUsageReceiver : BroadcastReceiver() {
             val difference = previous - totalMillis
             return when {
                 difference >= 30 * 60_000L ->
-                    "Você ficou ${formatDuration(difference)} a menos que ontem. Muito bem, cada pequeno passo conta! ♡"
+                    "Você ficou ${formatDuration(difference)} a menos que ontem. Muito bem, cada pequeno passo conta! 𖹭"
                 difference <= -30 * 60_000L ->
                     "Hoje acabou sendo um dia mais conectado que ontem. Tudo bem — amanhã é uma nova oportunidade, sem culpa. ☁"
-                else -> "Seu tempo ficou bem parecido com o de ontem. Obrigada por cuidar um pouquinho de você hoje. ♡"
+                else -> "Seu tempo ficou bem parecido com o de ontem. Obrigada por cuidar um pouquinho de você hoje. 𖹭"
             }
         }
         return when {
-            totalMillis < 2 * 60 * 60_000L -> "Você foi muito bem hoje! Um dia com bastante espaço para viver fora da tela. ♡"
+            totalMillis < 2 * 60 * 60_000L -> "Você foi muito bem hoje! Um dia com bastante espaço para viver fora da tela. 𖹭"
             totalMillis < 4 * 60 * 60_000L -> "Muito bem! Você também reservou um bom tempinho para as coisas fora do celular. ✧"
-            totalMillis < 6 * 60 * 60_000L -> "Um dia equilibrado também é feito de pequenas escolhas. Continue com carinho. ♡"
+            totalMillis < 6 * 60 * 60_000L -> "Um dia equilibrado também é feito de pequenas escolhas. Continue com carinho. 𖹭"
             totalMillis < 8 * 60 * 60_000L -> "Hoje teve bastante tempo de tela. Amanhã podemos tentar abrir um espacinho para outras coisas. ☁"
-            else -> "Hoje o celular ocupou bastante espaço. Não precisa se cobrar — amanhã é uma nova chance de encontrar seu ritmo. ♡"
+            else -> "Hoje o celular ocupou bastante espaço. Não precisa se cobrar — amanhã é uma nova chance de encontrar seu ritmo. 𖹭"
         }
     }
 
@@ -124,18 +124,18 @@ class DailyUsageReceiver : BroadcastReceiver() {
 
         val heading = "Nesta semana, você passou ${formatDuration(thisWeek)} no celular."
         if (previousDaysRecorded < 7) {
-            return "$heading Ainda estamos formando seu histórico — no próximo domingo a comparação com a semana anterior ficará completa. ♡"
+            return "$heading Ainda estamos formando seu histórico — no próximo domingo a comparação com a semana anterior ficará completa. 𖹭"
         }
 
         val difference = thisWeek - lastWeek
         val percent = if (lastWeek > 0L) (kotlin.math.abs(difference) * 100 / lastWeek).toInt() else 0
         return when {
             difference < -5 * 60_000L ->
-                "$heading São ${formatDuration(-difference)} a menos que na semana passada — uma redução de $percent%. Você está encontrando seu ritmo, parabéns! ♡"
+                "$heading São ${formatDuration(-difference)} a menos que na semana passada — uma redução de $percent%. Você está encontrando seu ritmo, parabéns! 𖹭"
             difference > 5 * 60_000L ->
                 "$heading Foram ${formatDuration(difference)} a mais que na semana passada (+$percent%). Sem culpa: observe o que mudou e escolha um pequeno ajuste para a próxima semana. ☁"
             else ->
-                "$heading Seu tempo ficou praticamente estável em relação à semana passada. Consistência também é progresso. ♡"
+                "$heading Seu tempo ficou praticamente estável em relação à semana passada. Consistência também é progresso. 𖹭"
         }
     }
 
@@ -207,7 +207,7 @@ class DailyUsageReceiver : BroadcastReceiver() {
             movies > 0 && remainder > 0 -> "Nesse tempo, você podia ter assistido a $movies ${if (movies == 1) "filme" else "filmes"} de 1h40 e ainda sobrariam $remainder min de outro!"
             movies > 0 -> "Nesse tempo, você podia ter assistido a $movies ${if (movies == 1) "filme" else "filmes"} de aproximadamente 1h40!"
             minutes >= 10 -> "Isso daria para assistir a $minutes min de um filme — quase ${(minutes * 100 / 100)}% de um filme de 1h40!"
-            else -> "Foi menos de 10 min de tela hoje. Que tal continuar nesse ritmo gentil? ♡"
+            else -> "Foi menos de 10 min de tela hoje. Que tal continuar nesse ritmo gentil? 𖹭"
         }
     }
 

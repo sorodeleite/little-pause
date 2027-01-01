@@ -108,7 +108,7 @@ internal fun PauseScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                PixelText("as pausas ♡", color = Ink, size = 28)
+                PixelText("as pausas 𖹭", color = Ink, size = 28)
                 Text("seu tempo, do seu jeito — mas combinado antes", color = Muted, fontSize = 11.sp)
             }
         }
@@ -118,7 +118,7 @@ internal fun PauseScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            if (blocking) "a pausa está de pé ♡" else "a pausa está dormindo",
+                            if (blocking) "a pausa está de pé 𖹭" else "a pausa está dormindo",
                             color = Ink, fontSize = 17.sp
                         )
                         Text(
@@ -127,7 +127,7 @@ internal fun PauseScreen(
                             color = Muted, fontSize = 11.sp
                         )
                     }
-                    Text(if (blocking) "♡" else "☁", color = Rose, fontSize = 22.sp)
+                    Text(if (blocking) "𖹭" else "☁", color = Rose, fontSize = 22.sp)
                 }
                 Button(
                     onClick = {
@@ -143,7 +143,7 @@ internal fun PauseScreen(
                     Text(if (blocking) "desligar por hoje" else "ligar a pausa", fontSize = 13.sp)
                 }
                 if (!blocking && scheduleCount == 0 && limitCount == 0) {
-                    Text("dica: comece com uma pausinha curta, tipo 30 min depois do almoço ♡", color = Muted, fontSize = 10.sp)
+                    Text("dica: comece com uma pausinha curta, tipo 30 min depois do almoço 𖹭", color = Muted, fontSize = 10.sp)
                 }
             }
         }
@@ -189,7 +189,7 @@ internal fun PauseScreen(
         item {
             SoftCard(container = if (batteryFree) Lilac else Paper) {
                 Text(
-                    if (batteryFree) "o little pause pode ficar acordado ♡"
+                    if (batteryFree) "o little pause pode ficar acordado 𖹭"
                     else "não deixe o Android cortar as asinhas dele",
                     color = Ink, fontSize = 15.sp
                 )
@@ -227,7 +227,7 @@ internal fun PauseScreen(
             SoftCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("seu resumo das 22h  ♡", color = Ink, fontSize = 16.sp)
+                        Text("seu resumo das 22h  𖹭", color = Ink, fontSize = 16.sp)
                         Text("um lembrete gentil sobre o tempo de tela", color = Muted, fontSize = 11.sp)
                     }
                     Switch(
@@ -250,7 +250,7 @@ internal fun PauseScreen(
 
         item {
             SoftCard(container = Sand) {
-                Text("como a pausa se comporta ♡", color = Ink, fontSize = 15.sp)
+                Text("como a pausa se comporta 𖹭", color = Ink, fontSize = 15.sp)
                 Text(
                     "• quando um app bloqueado abre, aparece uma telinha calma com um respiro de 15 segundos\n" +
                         "• \"continuar por 1 minutinho\" existe, mas cada fuga aumenta o respiro da próxima (até 45 s)\n" +
@@ -269,7 +269,7 @@ internal fun PauseScreen(
         GentleConfirmDialog(
             title = "desligar a pausa?",
             message = "os apps voltam a abrir normalmente e os horários param de ser cuidados. " +
-                "a pausa não se ofende, mas ela foi feita para te ajudar ♡",
+                "a pausa não se ofende, mas ela foi feita para te ajudar 𖹭",
             confirmLabel = "desligar mesmo assim",
             waitSeconds = 6,
             onConfirm = {

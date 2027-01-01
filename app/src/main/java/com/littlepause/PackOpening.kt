@@ -3,7 +3,11 @@ package com.littlepause
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -14,6 +18,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -28,6 +33,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,41 +53,52 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.random.Random
 
 /*
  * a abertura do pacotinho, igual ao álbum de figurinhas do vídeo:
  * céu azul com bokeh e sparkles, pacotinho dourado inclinado, as
- * cartas de verso rosa saindo de trás dele, flip pra revelar a foto
+ * cartas com o verso oficial da era saindo de trás dele, flip pra revelar a foto
  * e a carta voando pra fora até acabar. rara pra cima ganha clarão,
  * raios girando e faixinha de raridade.
+ *
+ * técnica do flip adaptada do Flippable (wajahatkarim3/Flippable,
+ * Apache-2.0) e das partículas do Konfetti (DanielMartinus/Konfetti,
+ * ISC), reescritas aqui sem dependência nova.
  *
  * o sorteio já entrou na coleção antes daqui (ver GoalsScreen):
  * fechar o app no meio da animação não perde card nenhum.
  */
 
-/** a foto de verdade do card, dos assets; se faltar, null e cai no desenho. */
+/** imagem dos assets (ou do gêmeo .b64); se faltar, null e cai no desenho. */
 @Composable
-internal fun rememberPhotocardPhoto(entry: PhotocardCatalogEntry): ImageBitmap? {
+internal fun rememberAssetImage(asset: String): ImageBitmap? {
     val context = LocalContext.current
-    return remember(entry.id) {
+    return remember(asset) {
         runCatching {
             val bytes = runCatching {
-                context.assets.open(entry.imageAsset).use { it.readBytes() }
+                context.assets.open(asset).use { it.readBytes() }
             }.getOrElse {
                 // o gêmeo em texto, pra quando só o .b64 subiu pro repositório
-                val text = context.assets.open(entry.imageAsset + ".b64")
+                val text = context.assets.open(asset + ".b64")
                     .use { it.readBytes().decodeToString() }
                 Base64.decode(text, Base64.DEFAULT)
             }
@@ -88,6 +106,16 @@ internal fun rememberPhotocardPhoto(entry: PhotocardCatalogEntry): ImageBitmap? 
         }.getOrNull()
     }
 }
+
+/** a foto de verdade do card. */
+@Composable
+internal fun rememberPhotocardPhoto(entry: PhotocardCatalogEntry): ImageBitmap? =
+    rememberAssetImage(entry.imageAsset)
+
+/** o verso oficial da era do card. */
+@Composable
+internal fun rememberPhotocardBack(entry: PhotocardCatalogEntry): ImageBitmap? =
+    rememberAssetImage(entry.backAsset)
 
 private val SkyTop = Color(0xFF7EC8F7)
 private val SkyBottom = Color(0xFFD8F2FF)
@@ -176,7 +204,7 @@ private fun SkyBackground(rareGlow: Boolean) {
 /** borda branca ondulada de figurinha, desenhada atrás da foto. */
 @Composable
 private fun WavyFrame(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(modifier.aspectRatio(0.72f)) {
+    Box(modifier.aspectRatio(0.69f)) {
         Canvas(Modifier.fillMaxSize()) {
             val r = 7.dp.toPx()
             val step = r * 1.55f
@@ -199,17 +227,28 @@ private fun WavyFrame(modifier: Modifier = Modifier, content: @Composable () -> 
 }
 
 @Composable
-private fun CardBackFace(modifier: Modifier = Modifier) {
+private fun CardBackFace(entry: PhotocardCatalogEntry? = null, modifier: Modifier = Modifier) {
+    val back = entry?.let { rememberPhotocardBack(it) }
     WavyFrame(modifier.shadow(10.dp, RoundedCornerShape(14.dp))) {
         Box(
             Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
                 .background(Brush.verticalGradient(listOf(CardPink, CardPinkDeep))),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("♡", color = Color.White, fontSize = 44.sp)
-                Text("little pause", color = Color.White, fontSize = 13.sp, fontFamily = PixelFont)
-                Text("illit ✧", color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
+            if (back != null) {
+                // o fundo oficial do photocard da era
+                Image(
+                    bitmap = back,
+                    contentDescription = "verso do photocard ${entry.albumEra}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("𖹭", color = Color.White, fontSize = 44.sp)
+                    Text("little pause", color = Color.White, fontSize = 13.sp, fontFamily = PixelFont)
+                    Text("illit ✧", color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
+                }
             }
         }
     }
@@ -252,10 +291,392 @@ private fun CardFrontFace(card: Photocard, number: Int, modifier: Modifier = Mod
     }
 }
 
+/**
+ * arrastar gira em 3D, toque rapidinho continua sendo toque:
+ * quem usa decide o que fazer com o giro e com o toque.
+ */
+private fun Modifier.dragToSpin3d(
+    enabled: Boolean,
+    onDrag: (Float, Float) -> Unit,
+    onDragEnd: () -> Unit,
+    onTap: () -> Unit
+): Modifier = pointerInput(enabled) {
+    if (!enabled) return@pointerInput
+    awaitPointerEventScope {
+        while (true) {
+            val down = awaitFirstDown(PointerEventPass.Initial)
+            down.consume()
+            var lastX = down.position.x
+            var lastY = down.position.y
+            var travelled = 0f
+            var dragging = false
+            var up = false
+            while (!up) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (change.pressed) {
+                    val dx = change.position.x - lastX
+                    val dy = change.position.y - lastY
+                    lastX = change.position.x
+                    lastY = change.position.y
+                    travelled += kotlin.math.abs(dx) + kotlin.math.abs(dy)
+                    if (travelled > viewConfiguration.touchSlop) dragging = true
+                    if (dragging) onDrag(dx, dy)
+                    change.consume()
+                } else {
+                    up = true
+                    change.consume()
+                }
+            }
+            if (dragging) onDragEnd() else onTap()
+        }
+    }
+}
+
+/*
+ * volume de verdade, no espírito da casinha: lá o quartinho é
+ * WebGL2 com malha, luz e sombra, e arrastar gira a câmera em
+ * volta do objeto (o diário incluso). aqui não tem motor 3d,
+ * então a gente projeta as faces laterais na mão.
+ *
+ * o truque pra lombada ficar retinha com a capa: as faces NÃO
+ * são projetadas como uma caixinha solta (isso desencontra da
+ * capa, porque a capa é um graphicsLayer: plano z=0 girado e
+ * deslocado na tela, com a câmera do Android). em vez disso,
+ * cada cantinho da caixinha é calculado do jeitinho que o
+ * graphicsLayer projeta a borda da capa/contracapa, então a
+ * aresta da lombada é, ponto a ponto, a mesma linha da borda
+ * da capa — sem degrau, sem fresta, em qualquer ângulo.
+ *
+ * a câmera: cameraDistance do graphicsLayer vai pro RenderNode
+ * negado e vira posição de câmera em polegadas, que o Skia
+ * multiplica por 72 (pt por polegada). ou seja, a distância da
+ * câmera em pixel é cameraDistance * 72. com cameraDistance =
+ * 7.5 * density, cam = 7.5 * density * 72. (antes era * 60, um
+ * chute: a perspectiva do canvas ficava mais forte que a da
+ * capa e a lombada descolava dela.)
+ */
+internal const val VolumeCameraFactor = 7.5f
+
+/** gira um ponto do objeto: primeiro o Z do plano, depois Y, depois X. */
+private fun volumeRotate(
+    x: Float, y: Float, z: Float,
+    spinDeg: Float, tiltDeg: Float, rotationZDeg: Float
+): Triple<Float, Float, Float> {
+    val a = Math.toRadians(rotationZDeg.toDouble())
+    val cosA = cos(a).toFloat()
+    val sinA = sin(a).toFloat()
+    // rotationZ positivo é horário na tela (y pra baixo)
+    val x0 = x * cosA - y * sinA
+    val y0 = x * sinA + y * cosA
+    val th = Math.toRadians(spinDeg.toDouble())
+    val ph = Math.toRadians(tiltDeg.toDouble())
+    val cosT = cos(th).toFloat()
+    val sinT = sin(th).toFloat()
+    val cosP = cos(ph).toFloat()
+    val sinP = sin(ph).toFloat()
+    val x1 = x0 * cosT + z * sinT
+    val z1 = -x0 * sinT + z * cosT
+    val y2 = y0 * cosP - z1 * sinP
+    val z2 = y0 * sinP + z1 * cosP
+    return Triple(x1, y2, z2)
+}
+
+/**
+ * onde o centro da face da frente (ou da de trás) cai na tela,
+ * em pixel, pra usar como translationX/Y do graphicsLayer dela.
+ * é a projeção do centro da face na caixinha: sem o Y e sem a
+ * escala da perspectiva, a capa flutuava uns dp pra cima da
+ * lombada quando girava de ladinho.
+ */
+internal fun volumeFaceOffsetPx(
+    spinDeg: Float,
+    tiltDeg: Float,
+    thicknessDp: Float,
+    density: Float,
+    back: Boolean,
+    scale: Float = 1f
+): Offset {
+    val ht = thicknessDp * density * scale / 2f
+    val cam = VolumeCameraFactor * density * 72f
+    val (rx, ry, rz) = volumeRotate(
+        0f, 0f, if (back) -ht else ht, spinDeg, tiltDeg, 0f
+    )
+    val s = cam / (cam - rz)
+    return Offset(rx * s, ry * s)
+}
+
+@Composable
+internal fun Volume3dFaces(
+    spinDeg: Float,
+    tiltDeg: Float,
+    thicknessDp: Float,
+    leftColor: Color,
+    rightColor: Color,
+    topColor: Color,
+    bottomColor: Color,
+    modifier: Modifier = Modifier,
+    leftStriped: Boolean = false,
+    rightStriped: Boolean = false,
+    topStriped: Boolean = false,
+    alpha: Float = 1f,
+    overlayShading: Boolean = false,
+    cornerRadiusDp: Float = 0f,
+    rotationZDeg: Float = 0f,
+    scale: Float = 1f
+) {
+    Canvas(modifier) {
+        if (alpha <= 0.01f || size.width <= 0f || size.height <= 0f) return@Canvas
+        val w = size.width
+        val h = size.height
+        val t = thicknessDp.dp.toPx() * scale
+        val cam = VolumeCameraFactor * density * 72f
+        val th = Math.toRadians(spinDeg.toDouble())
+        val ph = Math.toRadians(tiltDeg.toDouble())
+        val cosT = cos(th).toFloat()
+        val sinT = sin(th).toFloat()
+        val sinP = sin(ph).toFloat()
+        val cx = w / 2f
+        val cy = h / 2f
+        val hw = w * scale / 2f
+        val hh = h * scale / 2f
+        val ht = t / 2f
+        val r = (cornerRadiusDp.dp.toPx() * scale)
+            .coerceIn(0f, minOf(hw, hh))
+
+        // centro da face da frente e da de trás, projetados
+        fun centerOffset(back: Boolean): Offset {
+            val (rx, ry, rz) = volumeRotate(
+                0f, 0f, if (back) -ht else ht, spinDeg, tiltDeg, 0f
+            )
+            val s = cam / (cam - rz)
+            return Offset(rx * s, ry * s)
+        }
+        val frontOff = centerOffset(false)
+        val backOff = centerOffset(true)
+
+        // um ponto do plano da capa (z=0 no layer), projetado
+        // exatamente como o graphicsLayer dela projeta
+        fun layerPoint(x: Float, y: Float, off: Offset): Offset {
+            val (rx, ry, rz) = volumeRotate(x, y, 0f, spinDeg, tiltDeg, rotationZDeg)
+            val s = cam / (cam - rz)
+            return Offset(cx + off.x + rx * s, cy + off.y + ry * s)
+        }
+        // cantinhos da capa (frente) e da contracapa (atrás).
+        // na contracapa o conteúdo vai espelhado (scaleX = -1)
+        // pra não aparecer virado de costas, então a lombada,
+        // que no desenho dela fica na direita, mora na borda
+        // esquerda do layer: b(-hw, ...) é o lado da lombada.
+        fun f(x: Float, y: Float) = layerPoint(x, y, frontOff)
+        fun b(x: Float, y: Float) = layerPoint(x, y, backOff)
+        val ftl = f(-hw, -hh)
+        val ftr = f(hw, -hh)
+        val fbr = f(hw, hh)
+        val fbl = f(-hw, hh)
+        val btl = b(-hw, -hh)  // atrás, lado da lombada
+        val btr = b(hw, -hh)   // atrás, lado das páginas
+        val bbr = b(hw, hh)
+        val bbl = b(-hw, hh)
+
+        fun quad(points: List<Offset>, color: Color) {
+            val path = Path()
+            path.moveTo(points[0].x, points[0].y)
+            for (i in 1 until points.size) path.lineTo(points[i].x, points[i].y)
+            path.close()
+            drawPath(path, color)
+        }
+
+        // listrinhas de borda de página: linhas entre a frente e o fundo
+        fun stripes(
+            frontTop: Offset, frontBottom: Offset,
+            backTop: Offset, backBottom: Offset,
+            color: Color
+        ) {
+            val lines = 9
+            for (i in 1 until lines) {
+                val fr = i.toFloat() / lines
+                val top = Offset(
+                    frontTop.x + (backTop.x - frontTop.x) * fr,
+                    frontTop.y + (backTop.y - frontTop.y) * fr
+                )
+                val bottom = Offset(
+                    frontBottom.x + (backBottom.x - frontBottom.x) * fr,
+                    frontBottom.y + (backBottom.y - frontBottom.y) * fr
+                )
+                drawLine(color, top, bottom, strokeWidth = 1.2f)
+            }
+        }
+
+        if (overlayShading) {
+            // luz na face que tá pra gente, recortada nos
+            // cantinhos arredondados dela pra não manchar fora
+            val showingBack = cosT < 0f
+            val off = if (showingBack) backOff else frontOff
+            fun p(x: Float, y: Float) = layerPoint(x, y, off)
+            val tl = p(-hw, -hh)
+            val tr = p(hw, -hh)
+            val br = p(hw, hh)
+            val bl = p(-hw, hh)
+            val path = Path().apply {
+                val a1 = p(-hw + r, -hh)
+                moveTo(a1.x, a1.y)
+                val a2 = p(hw - r, -hh)
+                lineTo(a2.x, a2.y)
+                val a3 = p(hw, -hh + r)
+                quadraticBezierTo(tr.x, tr.y, a3.x, a3.y)
+                val a4 = p(hw, hh - r)
+                lineTo(a4.x, a4.y)
+                val a5 = p(hw - r, hh)
+                quadraticBezierTo(br.x, br.y, a5.x, a5.y)
+                val a6 = p(-hw + r, hh)
+                lineTo(a6.x, a6.y)
+                val a7 = p(-hw, hh - r)
+                quadraticBezierTo(bl.x, bl.y, a7.x, a7.y)
+                val a8 = p(-hw, -hh + r)
+                lineTo(a8.x, a8.y)
+                quadraticBezierTo(tl.x, tl.y, a1.x, a1.y)
+                close()
+            }
+            val dark = (kotlin.math.abs(sinT) * 0.20f * alpha).coerceIn(0f, 0.20f)
+            if (dark > 0.01f) drawPath(path, Color.Black.copy(alpha = dark))
+            val sheen = (kotlin.math.abs(sinT) * 0.16f * alpha).coerceIn(0f, 0.16f)
+            if (sheen > 0.01f) {
+                val shift = sinT * w * 0.45f
+                drawPath(
+                    path,
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = sheen),
+                            Color.Transparent
+                        ),
+                        start = Offset(cx - w * 0.35f + shift, cy - hh),
+                        end = Offset(cx + w * 0.35f + shift, cy + hh)
+                    )
+                )
+            }
+            return@Canvas
+        }
+
+        // sombra no chão, acompanhando a silhueta do giro
+        val corners = listOf(ftl, ftr, fbr, fbl, btl, btr, bbr, bbl)
+        val minX = corners.minOf { it.x }
+        val maxX = corners.maxOf { it.x }
+        val maxY = corners.maxOf { it.y }
+        val shadowW = (maxX - minX) * 0.94f
+        val shadowH = 26.dp.toPx()
+        val shadowCx = (minX + maxX) / 2f + sinT * t * 0.2f
+        val shadowCy = maxY + 13.dp.toPx()
+        for (i in 3 downTo 1) {
+            val grow = i * 7.dp.toPx()
+            drawOval(
+                color = Color(0xFF5A3068).copy(alpha = 0.055f * alpha),
+                topLeft = Offset(shadowCx - shadowW / 2f - grow, shadowCy - shadowH / 2f - grow * 0.4f),
+                size = androidx.compose.ui.geometry.Size(shadowW + grow * 2f, shadowH + grow * 0.8f)
+            )
+        }
+
+        // as faces, com os cantinhos recuados pelo raio da capa:
+        // a aresta da frente de cada face é a própria borda da
+        // capa, e a de trás é a borda da contracapa
+        val spineFace = listOf(
+            b(-hw, -hh + r), f(-hw, -hh + r), f(-hw, hh - r), b(-hw, hh - r)
+        )
+        val pagesFace = listOf(
+            f(hw, -hh + r), b(hw, -hh + r), b(hw, hh - r), f(hw, hh - r)
+        )
+        val topFace = listOf(
+            b(-hw + r, -hh), b(hw - r, -hh), f(hw - r, -hh), f(-hw + r, -hh)
+        )
+        val bottomFace = listOf(
+            f(-hw + r, hh), f(hw - r, hh), b(hw - r, hh), b(-hw + r, hh)
+        )
+        // remendinhos dos cantos arredondados, entre a face
+        // lateral e a de cima/baixo
+        val cornerTL = listOf(f(-hw, -hh + r), f(-hw + r, -hh), b(-hw + r, -hh), b(-hw, -hh + r))
+        val cornerTR = listOf(f(hw - r, -hh), f(hw, -hh + r), b(hw, -hh + r), b(hw - r, -hh))
+        val cornerBR = listOf(f(hw, hh - r), f(hw - r, hh), b(hw - r, hh), b(hw, hh - r))
+        val cornerBL = listOf(f(-hw + r, hh), f(-hw, hh - r), b(-hw, hh - r), b(-hw + r, hh))
+
+        // topo (visto de cima, inclinação negativa) ou baixo
+        if (sinP < -0.01f) {
+            quad(topFace, topColor.copy(alpha = alpha))
+            quad(
+                topFace,
+                Color.Black.copy(alpha = (0.10f + 0.12f * sinP) * alpha)
+            )
+            if (topStriped) {
+                stripes(topFace[3], topFace[2], topFace[0], topFace[1],
+                    Color(0xFFD8BFA8).copy(alpha = 0.55f * alpha))
+            }
+            if (r > 0f) {
+                quad(cornerTL, leftColor.copy(alpha = alpha))
+                quad(cornerTR, rightColor.copy(alpha = alpha))
+            }
+        } else if (sinP > 0.01f) {
+            quad(bottomFace, bottomColor.copy(alpha = alpha))
+            quad(bottomFace, Color.Black.copy(alpha = 0.22f * alpha))
+            if (r > 0f) {
+                quad(cornerBL, leftColor.copy(alpha = alpha))
+                quad(cornerBR, rightColor.copy(alpha = alpha))
+            }
+        }
+
+        // ladinho esquerdo (a lombada, no binder): aparece quando
+        // o giro traz ele pra frente
+        if (sinT > 0.01f) {
+            quad(spineFace, leftColor.copy(alpha = alpha))
+            quad(
+                spineFace,
+                Color.Black.copy(alpha = (1f - sinT) * 0.28f * alpha)
+            )
+            // brilhinho na quina da frente, coladinho na capa
+            drawLine(
+                Color.White.copy(alpha = 0.45f * alpha),
+                spineFace[1], spineFace[2],
+                strokeWidth = 2f
+            )
+            if (leftStriped) {
+                stripes(spineFace[1], spineFace[2], spineFace[0], spineFace[3],
+                    Color(0xFFD8BFA8).copy(alpha = 0.6f * alpha))
+            } else {
+                // faixinhas da lombada, perto das quinas
+                stripes(spineFace[1], spineFace[2], spineFace[0], spineFace[3],
+                    Color.White.copy(alpha = 0.20f * alpha))
+            }
+            if (r > 0f) {
+                quad(cornerTL, leftColor.copy(alpha = alpha))
+                quad(cornerBL, leftColor.copy(alpha = alpha))
+            }
+        }
+        // ladinho direito (a borda das páginas, no binder)
+        if (sinT < -0.01f) {
+            quad(pagesFace, rightColor.copy(alpha = alpha))
+            quad(
+                pagesFace,
+                Color.Black.copy(alpha = (1f + sinT) * 0.28f * alpha)
+            )
+            drawLine(
+                Color.White.copy(alpha = 0.45f * alpha),
+                pagesFace[0], pagesFace[3],
+                strokeWidth = 2f
+            )
+            if (rightStriped) {
+                stripes(pagesFace[0], pagesFace[3], pagesFace[1], pagesFace[2],
+                    Color(0xFFD8BFA8).copy(alpha = 0.6f * alpha))
+            }
+            if (r > 0f) {
+                quad(cornerTR, rightColor.copy(alpha = alpha))
+                quad(cornerBR, rightColor.copy(alpha = alpha))
+            }
+        }
+    }
+}
+
 /** o pacotinho dourado inclinado, com serrilha e faixa rosa "5×". */
 @Composable
-private fun GoldenPack(modifier: Modifier = Modifier) {
-    Box(modifier.aspectRatio(0.72f).rotate(-12f).shadow(14.dp, RoundedCornerShape(10.dp))) {
+private fun GoldenPack(modifier: Modifier = Modifier, back: Boolean = false) {
+    Box(modifier.aspectRatio(0.72f).shadow(14.dp, RoundedCornerShape(10.dp))) {
         Canvas(Modifier.fillMaxSize()) {
             // corpo dourado com brilho diagonal
             drawRect(Brush.linearGradient(listOf(Gold, Color(0xFFFFE29A), GoldDeep, Gold)))
@@ -280,91 +701,246 @@ private fun GoldenPack(modifier: Modifier = Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("illit", color = Color(0xFF8A5A00), fontSize = 15.sp, fontFamily = PixelFont)
+            Text(
+                if (back) "𖹭" else "illit",
+                color = Color(0xFF8A5A00), fontSize = if (back) 30.sp else 15.sp,
+                fontFamily = PixelFont
+            )
             Box(
                 Modifier.fillMaxWidth().background(RoseDeep).padding(vertical = 7.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("5× photocards", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (back) "little pause" else "5× photocards",
+                    color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold
+                )
             }
-            Text("♡ little pause ♡", color = Color(0xFF8A5A00), fontSize = 11.sp)
+            Text(
+                if (back) "boa sorte, mestra 𖹭" else "𖹭 little pause 𖹭",
+                color = Color(0xFF8A5A00), fontSize = 11.sp
+            )
+        }
+    }
+}
+
+
+/** explosãozinha de confete fofo: coração, estrela e bolinha com gravidade. */
+@Composable
+private fun ParticleBurst(progress: Float, rare: Boolean, modifier: Modifier = Modifier) {
+    val seeds = remember(rare) {
+        val rnd = Random(if (rare) 42 else 7)
+        List(if (rare) 90 else 36) {
+            Triple(rnd.nextFloat() * 360f, 0.35f + rnd.nextFloat() * 0.65f, rnd.nextInt(4))
+        }
+    }
+    if (progress <= 0f || progress >= 1f) return
+    val palette = listOf(CardPink, CardPinkDeep, Gold, Color.White, Color(0xFFB79CED))
+    Canvas(modifier.fillMaxSize()) {
+        val cx = size.width / 2
+        val cy = size.height * 0.46f
+        seeds.forEachIndexed { i, (angle, speed, kind) ->
+            val rad = angle * PI / 180f
+            val dist = speed * size.width * 0.55f * progress
+            val x = cx + cos(rad).toFloat() * dist
+            val y = cy + sin(rad).toFloat() * dist + progress * progress * size.height * 0.22f
+            val alpha = (1f - progress).coerceIn(0f, 1f)
+            val color = palette[i % palette.size].copy(alpha = alpha)
+            val r = (if (rare) 7f else 5f) + (i % 3) * 2f
+            when (kind) {
+                0 -> drawCircle(color, r, Offset(x, y))
+                1 -> { // estrelinha de 4 pontas
+                    val path = Path().apply {
+                        moveTo(x, y - r * 1.6f)
+                        quadraticBezierTo(x, y, x + r * 1.6f, y)
+                        quadraticBezierTo(x, y, x, y + r * 1.6f)
+                        quadraticBezierTo(x, y, x - r * 1.6f, y)
+                        quadraticBezierTo(x, y, x, y - r * 1.6f)
+                        close()
+                    }
+                    drawPath(path, color)
+                }
+                2 -> { // coraçãozinho
+                    val path = Path().apply {
+                        moveTo(x, y + r)
+                        cubicTo(x - r * 1.6f, y - r * 0.2f, x - r * 0.7f, y - r * 1.5f, x, y - r * 0.5f)
+                        cubicTo(x + r * 0.7f, y - r * 1.5f, x + r * 1.6f, y - r * 0.2f, x, y + r)
+                        close()
+                    }
+                    drawPath(path, color)
+                }
+                else -> drawRect(color, Offset(x - r / 2, y - r / 2),
+                    androidx.compose.ui.geometry.Size(r, r * 1.6f))
+            }
         }
     }
 }
 
 @Composable
-internal fun PackOpening(cards: List<Photocard>, onClose: () -> Unit) {
-    // 0 pacotinho fechado · 1 cartas saindo · 2 pilha virando · 3 acabou
+internal fun PackOpening(
+    cards: List<Photocard>,
+    difficulty: GoalDifficulty = GoalDifficulty.Media,
+    onClose: () -> Unit
+) {
+    // 0 pacotinho fechado · 1 tremendo/rasgando · 2 cartas saindo · 3 pilha virando · 4 acabou
     var phase by remember { mutableIntStateOf(0) }
     var index by remember { mutableIntStateOf(0) }
     var revealed by remember { mutableStateOf(false) }
-    var flying by remember { mutableStateOf(false) }
-    var flash by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
 
     val current = cards.getOrNull(index)
     val isRare = current != null && current.rarity.ordinal >= PhotocardRarity.Raro.ordinal
 
-    val emerge by animateFloatAsState(
-        targetValue = if (phase >= 1) 1f else 0f,
-        animationSpec = tween(550), label = "cartas saindo"
-    )
-    val flip by animateFloatAsState(
-        targetValue = if (revealed) 180f else 0f,
-        animationSpec = tween(420), label = "flip"
-    )
-    val fly by animateFloatAsState(
-        targetValue = if (flying) 1f else 0f,
-        animationSpec = tween(450), label = "voando"
-    )
+    val shake = remember { Animatable(0f) }
+    val emerge = remember { Animatable(0f) }
+    val flip = remember { Animatable(0f) }
+    val fly = remember { Animatable(0f) }
+    val burst = remember { Animatable(1f) }
     val flashAlpha = remember { Animatable(0f) }
+    val shine = remember { Animatable(0f) }
+    // giro 3d na mão: pacotinho fechado e carta já revelada
+    val packSpinState = remember { mutableFloatStateOf(0f) }
+    var packSpin by packSpinState
+    val cardSpinState = remember { mutableFloatStateOf(0f) }
+    var cardSpin by cardSpinState
+    // inclinação no outro eixo: de repouso, olhando um pouquinho
+    // de cima, igual à câmera do quartinho da casinha
+    val packTiltState = remember { mutableFloatStateOf(-4f) }
+    val cardTiltState = remember { mutableFloatStateOf(-4f) }
+    var spinJob by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
+    fun settleSpin(
+        current: Float,
+        tiltState: androidx.compose.runtime.MutableFloatState,
+        apply: (Float) -> Unit
+    ) {
+        spinJob?.cancel()
+        val target = (current / 360f).roundToInt() * 360f
+        val tiltFrom = tiltState.floatValue
+        spinJob = scope.launch {
+            launch {
+                animate(tiltFrom, -4f, animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow)) { value, _ ->
+                    tiltState.floatValue = value
+                }
+            }
+            animate(current, target, animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow)) { value, _ ->
+                apply(value)
+            }
+        }
+    }
+    var burstTick by remember { mutableIntStateOf(0) }
+    var flashTick by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(phase) {
-        if (phase == 1) {
-            delay(650)
-            phase = 2
+    // pacotinho respirando, esperando o toque
+    val idle = rememberInfiniteTransition(label = "pacotinho")
+    val bob by idle.animateFloat(
+        initialValue = -6f, targetValue = 6f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "flutuando"
+    )
+    val idleTilt by idle.animateFloat(
+        initialValue = -2f, targetValue = 2f,
+        animationSpec = infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "balancinho"
+    )
+
+    suspend fun openPack() {
+        busy = true
+        spinJob?.cancel()
+        if (packSpin % 360f != 0f) {
+            val target = (packSpin / 360f).roundToInt() * 360f
+            animate(packSpin, target, animationSpec = tween(260)) { value, _ -> packSpin = value }
+        }
+        phase = 1
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        // tremidinha de antecipação, cada vez mais forte
+        repeat(7) { i ->
+            shake.animateTo(if (i % 2 == 0) 1f else -1f, tween(45 - i * 3))
+        }
+        shake.animateTo(0f, tween(40))
+        phase = 2
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        burstTick += 1
+        emerge.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow))
+        delay(350)
+        phase = 3
+        busy = false
+    }
+
+    suspend fun revealCard() {
+        busy = true
+        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        flip.animateTo(180f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow))
+        burstTick += 1
+        shine.snapTo(0f)
+        if (isRare) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            flashTick += 1
+        }
+        busy = false
+    }
+
+    suspend fun nextCard() {
+        busy = true
+        fly.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium))
+        index += 1
+        revealed = false
+        cardSpin = 0f
+        cardTiltState.floatValue = -4f
+        flip.snapTo(0f)
+        fly.snapTo(0f)
+        shine.snapTo(0f)
+        if (index >= cards.size) phase = 4
+        busy = false
+    }
+
+    // relógio das partículas/clarão: chave separada pra não cancelar a animação
+    LaunchedEffect(burstTick) {
+        if (burstTick > 0) {
+            burst.snapTo(0f)
+            burst.animateTo(1f, tween(if (isRare) 1300 else 900, easing = LinearEasing))
+        }
+    }
+    LaunchedEffect(flashTick) {
+        if (flashTick > 0) {
+            flashAlpha.snapTo(0.85f)
+            flashAlpha.animateTo(0f, tween(700))
         }
     }
     LaunchedEffect(revealed, index) {
-        if (revealed && isRare) {
-            flash = true
-            flashAlpha.snapTo(0.9f)
-            flashAlpha.animateTo(0f, tween(650))
-            flash = false
-        }
-    }
-    LaunchedEffect(flying) {
-        if (flying) {
-            delay(470)
-            index += 1
-            revealed = false
-            flying = false
-            if (index >= cards.size) phase = 3
+        if (revealed) {
+            delay(320)
+            shine.animateTo(1f, tween(750, easing = FastOutSlowInEasing))
         }
     }
 
-    Box(
-        Modifier.fillMaxSize().clickable {
-            when {
-                phase == 0 -> phase = 1
-                phase == 2 && !flying && !revealed -> revealed = true
-                phase == 2 && !flying && revealed -> flying = true
-            }
+    var tapAction by remember { mutableStateOf<suspend () -> Unit>({}) }
+    LaunchedEffect(tapAction) { tapAction() }
+    fun performTap() {
+        if (busy) return
+        when {
+            phase == 0 -> tapAction = { openPack() }
+            phase == 3 && !revealed -> { revealed = true; tapAction = { revealCard() } }
+            phase == 3 && revealed -> tapAction = { nextCard() }
         }
-    ) {
-        SkyBackground(rareGlow = revealed && isRare && phase == 2)
+    }
+
+    Box(Modifier.fillMaxSize().clickable(enabled = !busy) { performTap() }) {
+        SkyBackground(rareGlow = revealed && isRare && phase == 3)
 
         Column(
             Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("seu pacotinho ♡", color = Ink, fontSize = 26.sp, fontFamily = PixelFont)
+            Text("seu ${difficulty.packLabel} 𖹭", color = Ink, fontSize = 26.sp, fontFamily = PixelFont)
             Text(
                 when (phase) {
-                    0 -> "toca no pacotinho pra abrir"
-                    1 -> "olha elas saindo..."
-                    2 -> if (!revealed) "toca na carta pra virar (${index + 1} de ${cards.size})"
-                    else "toca de novo pra próxima"
+                    0 -> "arrasta pra girar 𖹭 toca pra abrir"
+                    1 -> "tá rasgando..."
+                    2 -> "olha elas saindo..."
+                    3 -> if (!revealed) "toca na carta pra virar (${index + 1} de ${cards.size})"
+                    else "arrasta pra girar 𖹭 toca pra próxima"
                     else -> "prontinho! já estão guardados no seu binder"
                 },
                 color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center
@@ -372,78 +948,259 @@ internal fun PackOpening(cards: List<Photocard>, onClose: () -> Unit) {
 
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 when (phase) {
-                    0, 1 -> {
-                        // as cartas de verso rosa espiando atrás do pacote
-                        if (phase == 1) {
-                            repeat(3) { i ->
+                    0, 1, 2 -> {
+                        // as 5 cartas com o verso oficial da era saindo em leque de trás do pacote
+                        if (phase == 2) {
+                            repeat(cards.size.coerceAtMost(5)) { i ->
+                                val local = ((emerge.value * 1.6f) - i * 0.15f).coerceIn(0f, 1f)
                                 CardBackFace(
-                                    Modifier.width(190.dp)
+                                    entry = cards[i].entry,
+                                    modifier = Modifier.width(180.dp)
                                         .offset {
                                             IntOffset(
-                                                ((i - 1) * 26).dp.roundToPx(),
-                                                (-emerge * (120 + i * 26)).dp.roundToPx()
+                                                ((i - 2) * 34 * local).dp.roundToPx(),
+                                                (-local * (150 - kotlin.math.abs(i - 2) * 22)).dp.roundToPx()
                                             )
                                         }
-                                        .rotate((i - 1) * 7f)
+                                        .graphicsLayer {
+                                            rotationZ = (i - 2) * 9f * local
+                                            alpha = local
+                                            val sc = 0.8f + 0.2f * local
+                                            scaleX = sc; scaleY = sc
+                                        }
                                 )
                             }
                         }
-                        GoldenPack(
+                        // pacotinho 3d com volume: arrastar gira (e
+                        // inclina), mostra o verso e as laterais
+                        // douradas de ladinho; toque abre
+                        val packShowingBack = cos(packSpin * PI / 180f) < 0.0
+                        val packTilt = packTiltState.floatValue
+                        val packAlpha = 1f - emerge.value * 0.55f
+                        val packTiltZ = -12f +
+                            (if (phase == 0) idleTilt else shake.value * 3f) +
+                            emerge.value * 18f
+                        val packScale = 1f +
+                            kotlin.math.abs(shake.value) * 0.03f -
+                            emerge.value * 0.15f
+                        Box(
                             Modifier.width(215.dp)
-                                .offset { IntOffset(0, (emerge * 460).dp.roundToPx()) }
-                                .graphicsLayer { alpha = 1f - emerge * 0.4f }
-                        )
+                                .offset {
+                                    IntOffset(
+                                        (shake.value * 7).dp.roundToPx(),
+                                        ((if (phase == 0) bob else 0f) + emerge.value * 480).dp.roundToPx()
+                                    )
+                                }
+                                .dragToSpin3d(
+                                    enabled = phase == 0 && !busy,
+                                    onDrag = { dx, dy ->
+                                        spinJob?.cancel()
+                                        packSpinState.floatValue += dx * 0.45f
+                                        packTiltState.floatValue =
+                                            (packTiltState.floatValue + dy * 0.12f)
+                                                .coerceIn(-16f, 12f)
+                                    },
+                                    onDragEnd = {
+                                        settleSpin(packSpinState.floatValue, packTiltState) {
+                                            packSpinState.floatValue = it
+                                        }
+                                    },
+                                    onTap = { performTap() }
+                                )
+                        ) {
+                            Volume3dFaces(
+                                spinDeg = packSpin,
+                                tiltDeg = packTilt,
+                                thicknessDp = 16f,
+                                leftColor = GoldDeep,
+                                rightColor = GoldDeep,
+                                topColor = Gold,
+                                bottomColor = GoldDeep,
+                                alpha = packAlpha,
+                                cornerRadiusDp = 10f,
+                                rotationZDeg = packTiltZ,
+                                scale = packScale,
+                                modifier = Modifier.matchParentSize()
+                            )
+                            Box(
+                                Modifier.graphicsLayer {
+                                    rotationY = packSpin
+                                    rotationX = packTilt
+                                    rotationZ = packTiltZ
+                                    // a face mora na frente da caixinha,
+                                    // não no meio dela
+                                    val faceOff = volumeFaceOffsetPx(
+                                        packSpin, packTilt, 16f, density,
+                                        packShowingBack, packScale
+                                    )
+                                    translationX = faceOff.x
+                                    translationY = faceOff.y
+                                    scaleX = packScale; scaleY = packScale
+                                    alpha = packAlpha
+                                    cameraDistance = VolumeCameraFactor * density
+                                }
+                            ) {
+                                if (packShowingBack) {
+                                    Box(Modifier.graphicsLayer { rotationY = 180f }) {
+                                        GoldenPack(Modifier.fillMaxWidth(), back = true)
+                                    }
+                                } else {
+                                    GoldenPack(Modifier.fillMaxWidth())
+                                }
+                            }
+                            Volume3dFaces(
+                                spinDeg = packSpin,
+                                tiltDeg = packTilt,
+                                thicknessDp = 16f,
+                                leftColor = GoldDeep,
+                                rightColor = GoldDeep,
+                                topColor = Gold,
+                                bottomColor = GoldDeep,
+                                alpha = packAlpha,
+                                overlayShading = true,
+                                cornerRadiusDp = 10f,
+                                rotationZDeg = packTiltZ,
+                                scale = packScale,
+                                modifier = Modifier.matchParentSize()
+                            )
+                        }
                     }
 
-                    2 -> {
+                    3 -> {
                         if (current != null) {
-                            // próximas cartas espiando atrás da pilha
                             for (behind in 2 downTo 1) {
                                 if (index + behind < cards.size) {
                                     CardBackFace(
-                                        Modifier.width(225.dp)
+                                        entry = cards[index + behind].entry,
+                                        modifier = Modifier.width(225.dp)
                                             .offset { IntOffset((behind * 14).dp.roundToPx(), (behind * 10).dp.roundToPx()) }
                                             .rotate(behind * 4f)
                                             .graphicsLayer { alpha = 0.9f }
                                     )
                                 }
                             }
+                            // carta 3d com espessurinha: flip revela,
+                            // arrastar depois gira (e inclina) e
+                            // mostra o verso oficial e a bordinha
+                            val cardAngle = flip.value + cardSpin
+                            val cardShowingFront = cos(cardAngle * PI / 180f) < 0.0
+                            val cardTilt = cardTiltState.floatValue
+                            val cardAlpha = 1f - fly.value * 0.85f
+                            val cardTiltZ = -4f + fly.value * 42f
+                            // pop no meio do giro, igual carta de verdade pulando
+                            val cardPop = 1f + 0.10f *
+                                kotlin.math.abs(sin(cardAngle * PI / 180f).toFloat())
+                            val cardScale = cardPop * (1f - fly.value * 0.62f)
                             Box(
                                 Modifier.width(235.dp)
                                     .offset {
                                         IntOffset(
-                                            (fly * 340).dp.roundToPx(),
-                                            (-fly * 190).dp.roundToPx()
+                                            (fly.value * 350).dp.roundToPx(),
+                                            (-fly.value * fly.value * 230 + fly.value * 40).dp.roundToPx()
                                         )
                                     }
-                                    .graphicsLayer {
-                                        rotationY = flip
-                                        rotationZ = -4f + fly * 38f
-                                        val scale = (0.92f + 0.08f * emerge) * (1f - fly * 0.6f)
-                                        scaleX = scale
-                                        scaleY = scale
-                                        alpha = 1f - fly * 0.85f
-                                        cameraDistance = 14f * density
-                                    }
+                                    .dragToSpin3d(
+                                        enabled = revealed && !busy,
+                                        onDrag = { dx, dy ->
+                                            spinJob?.cancel()
+                                            cardSpinState.floatValue += dx * 0.45f
+                                            cardTiltState.floatValue =
+                                                (cardTiltState.floatValue + dy * 0.12f)
+                                                    .coerceIn(-16f, 12f)
+                                        },
+                                        onDragEnd = {
+                                            settleSpin(cardSpinState.floatValue, cardTiltState) {
+                                                cardSpinState.floatValue = it
+                                            }
+                                        },
+                                        onTap = { performTap() }
+                                    )
                             ) {
-                                if (flip < 90f) {
-                                    CardBackFace(Modifier.fillMaxWidth())
+                                // photocard é plano mesmo: só uma
+                                // bordinha mínima, sem fingir volume
+                                Volume3dFaces(
+                                    spinDeg = cardAngle,
+                                    tiltDeg = cardTilt,
+                                    thicknessDp = 2f,
+                                    leftColor = Color(0xFFF3DDE4),
+                                    rightColor = Color.White,
+                                    topColor = Color.White,
+                                    bottomColor = Color(0xFFF3DDE4),
+                                    alpha = cardAlpha,
+                                    cornerRadiusDp = 14f,
+                                    rotationZDeg = cardTiltZ,
+                                    scale = cardScale,
+                                    modifier = Modifier.matchParentSize()
+                                )
+                                Box(
+                                    Modifier.graphicsLayer {
+                                        rotationY = cardAngle
+                                        rotationX = cardTilt
+                                        rotationZ = cardTiltZ
+                                        val faceOff = volumeFaceOffsetPx(
+                                            cardAngle, cardTilt, 2f, density,
+                                            cardShowingFront, cardScale
+                                        )
+                                        translationX = faceOff.x
+                                        translationY = faceOff.y
+                                        scaleX = cardScale
+                                        scaleY = cardScale
+                                        alpha = cardAlpha
+                                        cameraDistance = VolumeCameraFactor * density
+                                    }
+                                ) {
+                                if (!cardShowingFront) {
+                                    CardBackFace(entry = current.entry, modifier = Modifier.fillMaxWidth())
                                 } else {
                                     Box(Modifier.graphicsLayer { rotationY = 180f }) {
                                         CardFrontFace(current, number = index + 1, modifier = Modifier.fillMaxWidth())
+                                        // brilho varrendo a foto depois de revelar
+                                        if (shine.value in 0.01f..0.99f) {
+                                            Box(
+                                                Modifier.matchParentSize().clip(RoundedCornerShape(14.dp))
+                                                    .background(
+                                                        Brush.linearGradient(
+                                                            colors = listOf(
+                                                                Color.Transparent,
+                                                                Color.White.copy(alpha = 0.45f),
+                                                                Color.Transparent
+                                                            ),
+                                                            start = Offset(shine.value * 900f - 450f, 0f),
+                                                            end = Offset(shine.value * 900f, 700f)
+                                                        )
+                                                    )
+                                            )
+                                        }
                                     }
                                 }
+                                }
+                                Volume3dFaces(
+                                    spinDeg = cardAngle,
+                                    tiltDeg = cardTilt,
+                                    thicknessDp = 2f,
+                                    leftColor = Color(0xFFF3DDE4),
+                                    rightColor = Color.White,
+                                    topColor = Color.White,
+                                    bottomColor = Color(0xFFF3DDE4),
+                                    alpha = cardAlpha,
+                                    overlayShading = true,
+                                    cornerRadiusDp = 14f,
+                                    rotationZDeg = cardTiltZ,
+                                    scale = cardScale,
+                                    modifier = Modifier.matchParentSize()
+                                )
                             }
-                            // faixinha de raridade com pop
-                            if (revealed && isRare) {
+                            if (revealed && isRare && cardShowingFront) {
                                 val pop by animateFloatAsState(
-                                    targetValue = 1f, animationSpec = tween(320), label = "faixinha"
+                                    targetValue = 1f,
+                                    animationSpec = spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium),
+                                    label = "faixinha"
                                 )
                                 Box(
                                     Modifier.align(Alignment.TopCenter)
                                         .graphicsLayer {
-                                            scaleX = 0.6f + 0.4f * pop
-                                            scaleY = 0.6f + 0.4f * pop
+                                            scaleX = pop; scaleY = pop
+                                            rotationZ = -3f + 3f * pop
                                         }
                                         .background(
                                             Brush.horizontalGradient(listOf(GoldDeep, Gold, GoldDeep)),
@@ -470,18 +1227,20 @@ internal fun PackOpening(cards: List<Photocard>, onClose: () -> Unit) {
                             Text("୨୧", color = RoseDeep, fontSize = 44.sp)
                             if (best != null) {
                                 Text(
-                                    "o mais raro do pacotinho:\n${best.entry.title} · ${best.rarity.label} ♡",
+                                    "o mais raro do pacotinho:\n${best.entry.title} · ${best.rarity.label} 𖹭",
                                     color = Ink, fontSize = 15.sp, textAlign = TextAlign.Center
                                 )
                             }
-                            CushionButton(text = "guardar no binder ♡", onClick = onClose)
+                            CushionButton(text = "guardar no binder 𖹭", onClick = onClose)
                         }
                     }
                 }
             }
         }
 
-        if (flash || flashAlpha.value > 0f) {
+        ParticleBurst(progress = burst.value, rare = isRare && phase == 3)
+
+        if (flashAlpha.value > 0f) {
             Box(
                 Modifier.fillMaxSize()
                     .background(Color(0xFFFFF6D8).copy(alpha = flashAlpha.value))
