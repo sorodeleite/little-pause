@@ -924,7 +924,7 @@ private fun BinderKeychain(charm: String, modifier: Modifier = Modifier) {
                 null
             }
             val backPhoto = backEntry?.let { rememberPhotocardBack(it) }
-            if (showingBack && backPhoto != null) {
+            if (showingBack && backPhoto != null && backEntry != null) {
                 Box(
                     Modifier.size(width = 66.dp, height = 96.dp)
                         .shadow(5.dp, RoundedCornerShape(12.dp))

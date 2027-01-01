@@ -235,7 +235,7 @@ private fun CardBackFace(entry: PhotocardCatalogEntry? = null, modifier: Modifie
                 .background(Brush.verticalGradient(listOf(CardPink, CardPinkDeep))),
             contentAlignment = Alignment.Center
         ) {
-            if (back != null) {
+            if (back != null && entry != null) {
                 // o fundo oficial do photocard da era
                 Image(
                     bitmap = back,
