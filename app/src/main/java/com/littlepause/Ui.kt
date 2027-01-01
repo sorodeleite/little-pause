@@ -343,7 +343,8 @@ private fun DrawScope.outline(x: Float, y: Float, w: Float, h: Float, rad: Float
 fun DollhouseRoom(modifier: Modifier = Modifier) {
     androidx.compose.foundation.Canvas(modifier) {
         val w = size.width; val h = size.height
-        fun X(f: Float) = w * f; fun Y(f: Float) = h * f
+        fun X(f: Float) = w * f
+        fun Y(f: Float) = h * f
         // céu índigo com coraçõezinhos
         drawRect(Brush.verticalGradient(listOf(Indigo, IndigoSoft)))
         var row = 0; var hy = Y(0.06f)
