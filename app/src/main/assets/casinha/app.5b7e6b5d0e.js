@@ -3828,7 +3828,7 @@ function drag(b,make,hold){
   if(!e.isPrimary||e.button)return;
   clear();start=[e.clientX,e.clientY];it=null;held=false;
   // 손가락으로 바로 쓸면 세로로 넘긴다. 잠시 멈춘 뒤에는 종이 위로 끌어낸다.
-  ready=e.pointerType!=='touch'||matchMedia('(min-aspect-ratio:21/20)').matches;
+  ready=e.pointerType!=='touch'||matchMedia('(min-aspect-ratio:21/20) and (min-width:760px)').matches;
   if(!ready)timer=setTimeout(()=>{ready=true;b.classList.add('liftable')},230);
   if(hold)menu=setTimeout(()=>{clear();start=null;held=true;hold()},500);
   try{b.setPointerCapture(e.pointerId)}catch{}
@@ -3843,7 +3843,7 @@ function drag(b,make,hold){
    if(Math.hypot(dx,dy)<8)return;
    clearTimeout(timer);clearTimeout(menu);
    if(!ready)return;
-   const wide=matchMedia('(min-aspect-ratio:21/20)').matches;
+   const wide=matchMedia('(min-aspect-ratio:21/20) and (min-width:760px)').matches;
    if(wide?dx<Math.abs(dy):dy<=0)return;
    tool='move';mem();it=make();it.p=1.3;items.push(it);sel=it;grab={i:it,new:1,mv:1};sfx('lift')
   }
@@ -4340,9 +4340,9 @@ $('icf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)re
 const calZ=domZoom($('cwr'),$('czm'),$('cal').querySelector('.stg'),{cut(){swc=null}});
 const calIn=()=>{gcSee();$('bar').dataset.m='';$('cal').classList.toggle('up',isWd());month();ckSize()},calOut=()=>{calZ.off();$('cin').blur();$('ext').classList.remove('on')},calBack=()=>{if($('ext').classList.contains('on')){sfx('back');$('ext').classList.remove('on');return true}if(calUp()&&!isWd()){setUp(false);return true}return false};
 /* ---- 하루 계획 ---- 날짜를 누르면 아래 판이 올라와 그날의 할 일과 일정을 적고 고친다. 넓은 화면에서는 늘 펼쳐 둔다 */
-const isWd=()=>GW>GH*1.05,calUp=()=>$('cal').classList.contains('up');
+const isWd=()=>innerWidth>760&&GW>GH*1.05,calUp=()=>$('cal').classList.contains('up');
 // 판이 올라와도 달력은 크기가 그대로다. 고른 주가 가려지면 종이만 위로 밀어 올린다
-const upFix=()=>{const C=$('cal'),S=$('sheet'),b=$('cg').querySelector('.p'),h=Math.min(276,Math.round(GH*.6)),on=calUp()&&!isWd();C.style.setProperty('--ph',on?h/10+'rem':'');S.style.height=isWd()?'':(GH-200)*u+'px';let y=0;if(on&&b){const q=44*u+$('cwr').offsetTop+b.offsetTop+b.offsetHeight+5*u-(GH-h)*u;y=Math.max(0,Math.round(q/u)*u)}S.style.transform=y?`translateY(${-y}px)`:''},
+const upFix=()=>{const C=$('cal'),S=$('sheet'),b=$('cg').querySelector('.p'),h=Math.min(276,Math.round(GH*.6)),on=calUp()&&!isWd();C.style.setProperty('--ph',on?h/10+'rem':'');S.style.height=isWd()?'':Math.max(160,GH-200)*u+'px';let y=0;if(on&&b){const q=44*u+$('cwr').offsetTop+b.offsetTop+b.offsetHeight+5*u-(GH-h)*u;y=Math.max(0,Math.round(q/u)*u)}S.style.transform=y?`translateY(${-y}px)`:''},
  setUp=on=>{if(isWd()||calUp()===on)return;$('cal').classList.toggle('up',on);sfx(on?'lift':'back');calZ.off();memo();upFix()},
  goDay=t=>{const f=cy1!==t.Y||cm!==t.m-1;if(f)calZ.off();cy1=t.Y;cm=t.m-1;cd=t.d;month();if(f){sfx('flip');ckSize();if(gon)gsync()}upFix()};
 /* 생활계획표: 방학 숙제로 그리던 그 동그라미. 위가 밤 12시, 아래가 낮 12시. 시간이 있는 일정이 색칠한 조각이 된다 */
