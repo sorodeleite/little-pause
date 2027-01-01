@@ -2,6 +2,10 @@
 
 # novidades do little pause
 
+## 0.8.4 — respiro nos textos da casinha
+
+- **textos descolados** — as linhas do guia e do balão ganharam respiro, e os rótulos compridos não vazam mais pra cima do vizinho
+
 ## 0.8.3 — painéis da casinha desesmagados
 
 - **caixinha e guia inteiros** — tirado o que esmagava os painéis da casinha no celular; o balão de diálogo e o guia agora aparecem com texto e botões à vista, testado em tamanho de celular antes de publicar

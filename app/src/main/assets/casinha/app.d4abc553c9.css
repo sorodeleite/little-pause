@@ -326,3 +326,14 @@ button,input,textarea{font:inherit;color:inherit;border:0;background:none;paddin
 #toast{max-width:calc(100% - 1.6rem);box-sizing:border-box}
 #ta{position:static}
 .pop,#tw.pop{animation:none}
+
+/* respiro dos textos: os rótulos em pt-br são mais longos que os originais
+   e colavam uns nos outros no guia. linhas com mais altura, grade com mais
+   respiro e rótulo podendo quebrar em duas linhas dentro da própria célula,
+   sem vazar pra célula vizinha. */
+.wn{line-height:1.55}
+#tt{line-height:2.1rem}
+#tw #ta{gap:.7rem;margin-top:.9rem}
+#tcs{gap:1.3rem .7rem}
+.tsl{gap:.55rem;white-space:normal;min-width:0}
+.tsl span{font-size:.8em;line-height:1.45;max-width:100%;overflow-wrap:break-word;text-wrap:balance}
