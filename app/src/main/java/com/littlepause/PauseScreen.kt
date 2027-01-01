@@ -102,14 +102,14 @@ internal fun PauseScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
+        modifier = Modifier.fillMaxSize().indigoHearts().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(top = 16.dp, bottom = 22.dp)
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("as pausas ♡", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Normal)
-                Text("seu tempo, do seu jeito — mas combinado antes", color = Muted, fontSize = 11.sp)
+                PixelText("as pausas ♡", color = Paper, size = 28)
+                Text("seu tempo, do seu jeito — mas combinado antes", color = Lilac, fontSize = 11.sp)
             }
         }
 

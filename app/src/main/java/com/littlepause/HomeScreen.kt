@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,15 +60,15 @@ internal fun HomeScreen(
     ) { }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp)
+        modifier = Modifier.fillMaxSize().indigoHearts().padding(horizontal = 16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("00.  ( a pausa mais fofa )  ˚♡", color = Muted, fontSize = 11.sp)
-                Text("little pause", color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Normal)
+                Text("00.  ( a pausa mais fofa )  ˚♡", color = Lilac, fontSize = 11.sp, fontFamily = PixelFont)
+                PixelText("little pause", color = Paper, size = 30)
             }
             Box(
                 modifier = Modifier.size(44.dp).background(Blush, CircleShape),
@@ -89,16 +91,31 @@ internal fun HomeScreen(
                             "sem sermão, sem contagem regressiva na cara.",
                         color = Muted, fontSize = 11.sp
                     )
-                    Box(
-                        Modifier.fillMaxWidth().height(74.dp)
-                            .clip(RoundedCornerShape(14.dp)).indigoHearts(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("୨୧       ✧       ୨୧", color = Rose, fontSize = 20.sp)
-                            Text("devagarinho, você tá indo bem ♡", color = Blush, fontSize = 10.sp)
+                    Box(Modifier.fillMaxWidth().height(330.dp)
+                        .clip(RoundedCornerShape(22.dp))) {
+                        DollhouseRoom(Modifier.fillMaxSize())
+                        // HUD flutuante igual à referência: relógio pixel e cartãozinho
+                        Box(Modifier.align(Alignment.TopStart).padding(12.dp)
+                            .background(Paper.copy(alpha = 0.92f), RoundedCornerShape(14.dp))
+                            .border(1.4.dp, Rose.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                            .stitchedBorder(corner = 14.dp, inset = 4.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)) {
+                            Text(todayLabel(), color = RoseDeep, fontSize = 11.sp,
+                                fontFamily = PixelFont, fontWeight = FontWeight.Bold)
+                        }
+                        Box(Modifier.align(Alignment.BottomEnd).padding(12.dp)
+                            .background(Paper, RoundedCornerShape(14.dp))
+                            .border(1.4.dp, Rose.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                            .stitchedBorder(corner = 14.dp, inset = 4.dp)
+                            .clickable { onOpenGoals() }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Text("redecorar ♡", color = Ink, fontSize = 11.sp,
+                                fontFamily = PixelFont, fontWeight = FontWeight.Bold)
                         }
                     }
+                    Text("devagarinho, você tá indo bem ♡", color = RoseDeep, fontSize = 11.sp,
+                        fontFamily = PixelFont, modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Pill("♡ pausa", Modifier.weight(1f), active = blockingEnabled)
                         Pill("✿ metas", Modifier.weight(1f), onClick = onOpenGoals)

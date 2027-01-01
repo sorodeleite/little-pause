@@ -78,6 +78,7 @@ private fun LittlePauseTheme(content: @Composable () -> Unit) {
 }
 
 internal enum class PauseTab(val label: String, val mark: String) {
+    Casinha("casinha", "⌂"),
     Hoje("hoje", "♡"),
     Metas("metas", "✿"),
     Pausas("pausas", "☁")
@@ -89,7 +90,7 @@ private fun LittlePauseApp() {
     val prefs = remember {
         context.getSharedPreferences(KeepAlive.PREFS, Context.MODE_PRIVATE)
     }
-    var tab by remember { mutableStateOf(PauseTab.Hoje) }
+    var tab by remember { mutableStateOf(PauseTab.Casinha) }
 
     // se a pausa estava ligada e o serviço cochilou, volta a vigiar ao abrir o app
     LaunchedEffect(Unit) {
@@ -97,12 +98,17 @@ private fun LittlePauseApp() {
     }
 
     Scaffold(
-        containerColor = Cream,
+        containerColor = Indigo,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = { PauseBottomBar(tab) { tab = it } }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
+            // a casinha fica viva atrás das outras abas, pra não recarregar
+            // o site (nem perder o lugar no diário) a cada troca de aba
+            CasinhaScreen(active = tab == PauseTab.Casinha)
             when (tab) {
+                PauseTab.Casinha -> Unit
+
                 PauseTab.Hoje -> HomeScreen(
                     prefs = prefs,
                     onOpenGoals = { tab = PauseTab.Metas },
@@ -122,8 +128,8 @@ private fun LittlePauseApp() {
 
 @Composable
 private fun PauseBottomBar(selected: PauseTab, onSelect: (PauseTab) -> Unit) {
-    Column(Modifier.gingham()) {
-        HorizontalDivider(color = Line, thickness = 0.8.dp)
+    Column(Modifier.gingham(cell = 11.dp)) {
+        LaceTrim()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
