@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -26,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -44,79 +47,53 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 /*
- * a paleta nova do little pause: casinha de boneca à noite.
- * creme e rosa clarinho mandam, rosa e lavanda acompanham,
- * menta/amarelo/azul são os acentos, e o índigo é o céu atrás da cena.
- * o texto é ameixa, nunca preto.
+ * a paleta do little pause no espírito da referência dela:
+ * fundo branco limpo, pastel clarinho quase apagado, texto
+ * simples bem escuro e muito respiro. cor forte só em detalhe.
  */
 
-val Paper = Color(0xFFFFFDF8)
-val Cream = Color(0xFFFFE4F0)
-val Blush = Color(0xFFFFE4F0)
-val Lilac = Color(0xFFF0DCEE)
-val Sand = Color(0xFFFFFDF8)
-val Ink = Color(0xFF5A3068)
-val Muted = Color(0xFF8C5494)
-val Rose = Color(0xFFF27CB4)
-val RoseDeep = Color(0xFFE0408A)
-val Line = Color(0xFFE0B8D4)
+val Paper = Color(0xFFFFFFFF)
+val Cream = Color(0xFFFFFBFC)
+val Blush = Color(0xFFFCEAF0)
+val Lilac = Color(0xFFF2EEF6)
+val Sand = Color(0xFFF7F5F3)
+val Ink = Color(0xFF242424)
+val Muted = Color(0xFF8B8589)
+val Rose = Color(0xFFE9B9C9)
+val RoseDeep = Color(0xFFBE7E96)
+val Line = Color(0xFFEEE7EA)
 
-val Indigo = Color(0xFF2B2A5E)
-val IndigoSoft = Color(0xFF4A3F7A)
-val Lavender = Color(0xFFD8C4E6)
-val Mint = Color(0xFF9ADBCB)
-val MintDeep = Color(0xFF3E8E7E)
-val Butter = Color(0xFFF7D774)
-val Sky = Color(0xFF8FC7E8)
-val Cherry = Color(0xFFE94F5E)
-val Caramel = Color(0xFFC98A5A)
+val Indigo = Color(0xFF6B6584)
+val IndigoSoft = Color(0xFF9189A8)
+val Lavender = Color(0xFFE7E0EF)
+val Mint = Color(0xFFDDEEE8)
+val MintDeep = Color(0xFF7FA99B)
+val Butter = Color(0xFFF5E7BD)
+val Sky = Color(0xFFDCEBF4)
+val Cherry = Color(0xFFE8A0A8)
+val Caramel = Color(0xFFD8BFA8)
 
-/** a linhazinha tracejada de costura, por dentro da borda do cartão. */
+/** moldura dupla saiu: o visual novo é limpinho, sem segunda linhazinha. */
 fun Modifier.stitchedBorder(
     color: Color = Rose.copy(alpha = 0.55f),
     corner: Dp = 20.dp,
     inset: Dp = 5.dp
-): Modifier = drawWithContent {
-    drawContent()
-    val insetPx = inset.toPx()
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(insetPx, insetPx),
-        size = Size(size.width - insetPx * 2, size.height - insetPx * 2),
-        cornerRadius = CornerRadius((corner - inset).toPx()),
-        style = Stroke(
-            width = 1.2.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))
-        )
-    )
-}
+): Modifier = this
 
-/** a segunda linhazinha rosa por dentro da borda, igual às janelinhas da casinha. */
-fun Modifier.doubleBorder(corner: Dp = 14.dp, inset: Dp = 4.dp): Modifier = drawWithContent {
-    drawContent()
-    val insetPx = inset.toPx()
-    drawRoundRect(
-        color = Color(0xFFF0C8DE),
-        topLeft = Offset(insetPx, insetPx),
-        size = Size(size.width - insetPx * 2, size.height - insetPx * 2),
-        cornerRadius = CornerRadius((corner - inset).toPx()),
-        style = Stroke(width = 1.6.dp.toPx())
-    )
-}
+/** moldura dupla saiu: fica só a bordinha suave do próprio cartão. */
+fun Modifier.doubleBorder(corner: Dp = 14.dp, inset: Dp = 4.dp): Modifier = this
 
-/** o xadrez rosa e branco dos painéis, desenhado sem precisar de imagem. */
+/** fundo branco com pontinhos rosa quase invisíveis, igual pastinha da referência. */
 fun Modifier.gingham(cell: Dp = 14.dp): Modifier = drawWithContent {
-    drawRect(Paper)
-    val step = cell.toPx() * 2
-    val stripe = cell.toPx()
-    var x = 0f
-    while (x < size.width) {
-        drawRect(Rose.copy(alpha = 0.30f), Offset(x, 0f), Size(stripe, size.height))
-        x += step
-    }
-    var y = 0f
+    drawRect(Color.White)
+    val step = 26.dp.toPx()
+    var y = step / 2
     while (y < size.height) {
-        drawRect(Rose.copy(alpha = 0.30f), Offset(0f, y), Size(size.width, stripe))
+        var x = step / 2
+        while (x < size.width) {
+            drawCircle(Blush.copy(alpha = 0.55f), 1.4.dp.toPx(), Offset(x, y))
+            x += step
+        }
         y += step
     }
     drawContent()
@@ -140,21 +117,18 @@ private fun DrawScope.drawLittleHeart(center: Offset, radius: Float, color: Colo
     drawPath(path, color)
 }
 
-/**
- * o fundo da casinha de verdade: papel quadriculado lilás clarinho,
- * degradê de #f6e4fb pra #d9c2f0 com a gradezinha branca por cima.
- */
+/** fundo branquinho com gradezinha bem clarinha, só um respiro de papel. */
 fun Modifier.gridPaper(): Modifier = drawWithContent {
-    drawRect(Brush.verticalGradient(listOf(Color(0xFFF6E4FB), Color(0xFFD9C2F0))))
-    val step = 22.dp.toPx()
+    drawRect(Color(0xFFFFFEFE))
+    val step = 30.dp.toPx()
     var x = step
     while (x < size.width) {
-        drawLine(Color.White.copy(alpha = 0.55f), Offset(x, 0f), Offset(x, size.height), 1.2f)
+        drawLine(Color(0xFFF4E9ED), Offset(x, 0f), Offset(x, size.height), 1f)
         x += step
     }
     var y = step
     while (y < size.height) {
-        drawLine(Color.White.copy(alpha = 0.55f), Offset(0f, y), Offset(size.width, y), 1.2f)
+        drawLine(Color(0xFFF4E9ED), Offset(0f, y), Offset(size.width, y), 1f)
         y += step
     }
     drawContent()
@@ -162,7 +136,7 @@ fun Modifier.gridPaper(): Modifier = drawWithContent {
 
 /** o céu índigo da casinha, com coraçõezinhos apagados de papel de parede. */
 fun Modifier.indigoHearts(): Modifier = drawWithContent {
-    drawRect(Brush.verticalGradient(listOf(Indigo, IndigoSoft)))
+    drawRect(Brush.verticalGradient(listOf(Color(0xFFF8F4FA), Color(0xFFF1EAF3))))
     val stepX = 46.dp.toPx()
     val stepY = 42.dp.toPx()
     var row = 0
@@ -170,7 +144,7 @@ fun Modifier.indigoHearts(): Modifier = drawWithContent {
     while (y < size.height) {
         var x = if (row % 2 == 0) stepX / 2 else stepX
         while (x < size.width) {
-            drawLittleHeart(Offset(x, y), 5.dp.toPx(), Rose.copy(alpha = 0.14f))
+            drawLittleHeart(Offset(x, y), 5.dp.toPx(), Rose.copy(alpha = 0.35f))
             x += stepX
         }
         y += stepY
@@ -185,30 +159,23 @@ fun SoftCard(
     container: Color = Paper,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(14.dp)
-    Box(modifier = modifier.padding(bottom = 5.dp)) {
-      Box(Modifier.matchParentSize().offset(y = 5.dp)
-          .background(Color(0xFFD8C4E6), shape))
-      Box(
-        modifier = Modifier.fillMaxWidth()
+    val shape = RoundedCornerShape(26.dp)
+    Box(
+        modifier = modifier.fillMaxWidth()
+            .shadow(10.dp, shape, clip = false, ambientColor = Color(0xFFD8CBD2), spotColor = Color(0xFFD8CBD2))
             .clip(shape)
             .background(container, shape)
-            .border(2.dp, Color(0xFFE0B8D4), shape)
-            .doubleBorder(corner = 14.dp)
-      ) {
+            .border(1.dp, Line, shape)
+    ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp),
             content = content
         )
-      }
     }
 }
 
-/**
- * o botão almofadinha: arredondado, com uma sombrinha sólida embaixo,
- * igual botão de brinquedo. sem borrão, sem material design.
- */
+/** botão pastel clarinho, bem redondo e com sombra suave. */
 @Composable
 fun CushionButton(
     text: String,
@@ -216,34 +183,26 @@ fun CushionButton(
     modifier: Modifier = Modifier,
     container: Color = Rose,
     shadow: Color = RoseDeep,
-    contentColor: Color = Paper,
+    contentColor: Color = Ink,
     enabled: Boolean = true
 ) {
-    val shape = RoundedCornerShape(12.dp)
-    Box(modifier = modifier.padding(bottom = 5.dp)) {
-        Box(
-            Modifier.matchParentSize().offset(y = 4.dp)
-                .background(if (enabled) shadow else Lavender, shape)
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        modifier = modifier.fillMaxWidth()
+            .shadow(7.dp, shape, clip = false, ambientColor = Color(0xFFD8CBD2), spotColor = Color(0xFFD8CBD2))
+            .clip(shape)
+            .background(if (enabled) container else Sand, shape)
+            .then(if (enabled) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 18.dp, vertical = 15.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text,
+            color = if (enabled) contentColor else Muted,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center
         )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(if (enabled) container else Lilac, shape)
-                .border(2.dp, if (enabled) Color(0xFFA0306C).copy(alpha = 0.55f) else Lavender, shape)
-                .then(if (enabled) Modifier.clickable { onClick() } else Modifier)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text,
-                color = if (enabled) contentColor else Muted,
-                fontSize = 13.sp,
-                fontFamily = PixelFont,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-        }
     }
 }
 
@@ -255,10 +214,10 @@ fun SectionHeader(
     action: (@Composable () -> Unit)? = null
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (kicker != null) Text(kicker, color = RoseDeep, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-            Text(title, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-            if (detail != null) Text(detail, color = Muted, fontSize = 11.sp)
+            Text(title, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            if (detail != null) Text(detail, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
         }
         action?.invoke()
     }
@@ -267,20 +226,20 @@ fun SectionHeader(
 @Composable
 fun Pill(text: String, modifier: Modifier = Modifier, active: Boolean = false, onClick: (() -> Unit)? = null) {
     val shape = CircleShape
-    val base = if (active) Rose else Paper
+    val base = if (active) Blush else Paper
     Row(
         modifier = modifier
             .background(base, shape)
-            .border(1.dp, if (active) RoseDeep else Line, shape)
+            .border(1.dp, if (active) Rose else Line, shape)
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 13.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
         Text(
             text,
-            color = if (active) Paper else Muted,
-            fontSize = 10.sp,
+            color = if (active) Ink else Muted,
+            fontSize = 11.sp,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
             textAlign = TextAlign.Center
         )
@@ -364,21 +323,49 @@ fun loadPixelFont(context: android.content.Context) {
     }
 }
 
+/** título simples, preto e sem sombra, igual aos nomes embaixo dos ícones. */
 @Composable
 fun PixelText(text: String, color: Color = Ink, size: Int = 26, modifier: Modifier = Modifier) {
-    Box(modifier) {
-        Text(text, color = Rose.copy(alpha = 0.55f), fontSize = size.sp, fontFamily = PixelFont,
-            fontWeight = FontWeight.Bold, modifier = Modifier.offset(x = 2.dp, y = 2.dp))
-        Text(text, color = color, fontSize = size.sp, fontFamily = PixelFont, fontWeight = FontWeight.Bold)
-    }
+    Text(
+        text, color = color, fontSize = size.sp,
+        fontWeight = FontWeight.Medium, modifier = modifier
+    )
 }
 
-/** rendinha de bolinhas da borda dos painéis gingham. */
+/** só uma linhazinha clarinha separando, sem rendinha. */
 @Composable
 fun LaceTrim(modifier: Modifier = Modifier, color: Color = Paper) {
-    androidx.compose.foundation.Canvas(modifier.fillMaxWidth().height(10.dp)) {
-        val r = 5.dp.toPx(); var x = r
-        while (x < size.width) { drawCircle(color, r, Offset(x, 0f)); x += r * 2 }
+    Box(modifier.fillMaxWidth().height(1.dp).background(Line))
+}
+
+/** íconezinho tipo pastinha pastel, com abinha e símbolo no meio. */
+@Composable
+fun PastelFolderIcon(
+    mark: String,
+    container: Color,
+    active: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier.size(width = 52.dp, height = 40.dp)) {
+        Box(
+            Modifier.align(Alignment.TopStart).offset(x = 5.dp)
+                .size(width = 22.dp, height = 9.dp)
+                .background(container, RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
+        )
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(34.dp)
+                .shadow(5.dp, RoundedCornerShape(11.dp), clip = false,
+                    ambientColor = Color(0xFFD8CBD2), spotColor = Color(0xFFD8CBD2))
+                .background(container, RoundedCornerShape(11.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                mark,
+                color = if (active) RoseDeep else Muted,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
     }
 }
 

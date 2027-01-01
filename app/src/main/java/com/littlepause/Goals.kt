@@ -267,8 +267,10 @@ internal fun savePendingPacks(prefs: SharedPreferences, packs: Int) {
 /*
  * o catálogo de photocards, com foto de verdade de cada card
  * (assets/photocards/<id>.jpg, com o gêmeo .jpg.b64 em texto).
- * são conjuntos completos das três eras — super real me, i'll like
- * you e bomb — e a raridade nasce da origem, igual no mundo real:
+ * são conjuntos das seis eras — super real me, i'll like you,
+ * bomb, not cute anymore, mamihlapinatapai e break even — e a
+ * raridade nasce da
+ * origem, igual no mundo real:
  * inclusão de álbum é o card que todo mundo tem; lucky draw, fansign
  * e evento limitado são os que fazem a mão tremer.
  */
@@ -330,6 +332,9 @@ internal data class PhotocardCatalogEntry(
         get() = when (albumEra) {
             "super real me" -> "photocards/backs/super-real-me.jpg"
             "i'll like you" -> "photocards/backs/ill-like-you.jpg"
+            "not cute anymore" -> "photocards/backs/not-cute-anymore.jpg"
+            "mamihlapinatapai" -> "photocards/backs/mamihlapinatapai.jpg"
+            "break even" -> "photocards/backs/break-even.jpg"
             else -> "photocards/backs/bomb.jpg"
         }
 }
@@ -409,6 +414,116 @@ internal val photocardCatalog: List<PhotocardCatalogEntry> = buildList {
     PhotocardMember.entries.forEach { member ->
         add(PhotocardCatalogEntry("aniversario-${member.id}", member, "bomb", PhotocardOrigin.Aniversario))
     }
+
+    /*
+     * not cute anymore (24/11/2025) e mamihlapinatapai
+     * (30/04/2026), garimpados no Who's Your Poca: conjuntos
+     * completos de álbum, weverse, pob, lucky draw, evento e
+     * limitado/broadcast. o weverse do mamihlapinatapai entrou
+     * parcial (só wonhee e iroha, o template não tinha o resto)
+     * e o limitado dele é o youtube gift. manifesto completo em
+     * ~/workspace/little-pause-metas/photocards-novas/MANIFESTO.md
+     */
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("album-4-${member.id}", member, "not cute anymore", PhotocardOrigin.Album))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("album-4b-${member.id}", member, "not cute anymore", PhotocardOrigin.Album))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("album-4c-${member.id}", member, "not cute anymore", PhotocardOrigin.Album))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("album-4d-${member.id}", member, "not cute anymore", PhotocardOrigin.Album))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("weverse-4-${member.id}", member, "not cute anymore", PhotocardOrigin.Weverse))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("weverse-4b-${member.id}", member, "not cute anymore", PhotocardOrigin.Weverse))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("merch-4-${member.id}", member, "not cute anymore", PhotocardOrigin.Merch))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("pob-4-${member.id}", member, "not cute anymore", PhotocardOrigin.PobLoja))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("lucky-4-${member.id}", member, "not cute anymore", PhotocardOrigin.LuckyDraw))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("lucky-4b-${member.id}", member, "not cute anymore", PhotocardOrigin.LuckyDraw))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("evento-4-${member.id}", member, "not cute anymore", PhotocardOrigin.Evento))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("limitado-4-${member.id}", member, "not cute anymore", PhotocardOrigin.EventoLimitado))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("album-5-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.Album))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("album-5b-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.Album))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("album-5c-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.Album))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("album-5d-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.Album))
+    }
+    add(PhotocardCatalogEntry("weverse-5-iroha", PhotocardMember.Iroha, "mamihlapinatapai", PhotocardOrigin.Weverse))
+    add(PhotocardCatalogEntry("weverse-5-wonhee", PhotocardMember.Wonhee, "mamihlapinatapai", PhotocardOrigin.Weverse))
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("pob-5-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.PobLoja))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("pob-5b-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.PobLoja))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("lucky-5-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.LuckyDraw))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("lucky-5b-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.LuckyDraw))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("evento-5-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.Evento))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("limitado-5-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.EventoLimitado))
+    }
+
+    /*
+     * break even (26/10/2026): a moka estava em hiato na era, então
+     * quase todo conjunto tem só 4 membros — ela só aparece no
+     * gllit. conjuntos completos de álbum (mad/quiet/burning/photo
+     * dump A), gllit B e pob hello82; lucky draw e limitado entraram
+     * parciais (só os cards com imagem acessível na coleta).
+     */
+    val breakEvenMembers = listOf(
+        PhotocardMember.Yunah, PhotocardMember.Minju,
+        PhotocardMember.Wonhee, PhotocardMember.Iroha
+    )
+    breakEvenMembers.forEach { member ->
+        add(PhotocardCatalogEntry("album-6-${member.id}", member, "break even", PhotocardOrigin.Album))
+    }
+    breakEvenMembers.forEach { member ->
+        add(PhotocardCatalogEntry("album-6b-${member.id}", member, "break even", PhotocardOrigin.Album))
+    }
+    breakEvenMembers.forEach { member ->
+        add(PhotocardCatalogEntry("album-6c-${member.id}", member, "break even", PhotocardOrigin.Album))
+    }
+    breakEvenMembers.forEach { member ->
+        add(PhotocardCatalogEntry("album-6d-${member.id}", member, "break even", PhotocardOrigin.Album))
+    }
+    PhotocardMember.entries.forEach { member ->
+        add(PhotocardCatalogEntry("gllit-6-${member.id}", member, "break even", PhotocardOrigin.Gllit))
+    }
+    breakEvenMembers.forEach { member ->
+        add(PhotocardCatalogEntry("pob-6-${member.id}", member, "break even", PhotocardOrigin.PobLoja))
+    }
+    add(PhotocardCatalogEntry("lucky-6-minju", PhotocardMember.Minju, "break even", PhotocardOrigin.LuckyDraw))
+    add(PhotocardCatalogEntry("limitado-6-wonhee", PhotocardMember.Wonhee, "break even", PhotocardOrigin.EventoLimitado))
 }
 
 internal data class Photocard(val entry: PhotocardCatalogEntry) {
@@ -514,4 +629,305 @@ internal fun saveCollection(prefs: SharedPreferences, collection: Map<String, In
     val json = JSONObject()
     collection.forEach { (id, count) -> json.put(id, count.coerceAtLeast(0)) }
     prefs.edit().putString(COLLECTION_KEY, json.toString()).apply()
+}
+
+/*
+ * as rotinas de todo dia 𖹭
+ *
+ * uma rotina é uma metinha que nasce de novo em cada dia marcado
+ * (ex.: "lavar o cabelo" seg/qua/sex até às 20:00, "estudar
+ * chinês" todo dia até às 19:00). marcar concluído bate a meta
+ * daquele dia: entra na lista de metinhas já batida e rende
+ * pacotinho na dificuldade da rotina, uma vez por dia.
+ *
+ * se passar do horário limite sem concluir, os apps escolhidos
+ * (o X/Twitter por padrão, editável) ficam bloqueados pela
+ * telinha da pausa até ela concluir — só naquele dia: à
+ * meia-noite o dia que passou expira sem cobrança e a rotina
+ * nasce de novo no próximo dia marcado. rotina criada depois do
+ * horário limite de hoje só começa a bloquear amanhã, pra não
+ * travar ela no ato de criar. sem app escolhido, a rotina não
+ * bloqueia nada, só rende pacotinho. o bloqueio em si mora no
+ * AppBlockingService e só acontece com a pausa ligada
+ * (blocking_enabled): o interruptor geral continua sendo a
+ * chave que destrava tudo, e o little pause nunca se bloqueia.
+ */
+
+private const val ROUTINES_KEY = "routine_goals_json"
+private const val ROUTINE_DONE_KEY = "routine_done_json"
+
+/** registros de rotina concluída mais velhos que isso são esquecidos. */
+private const val ROUTINE_DONE_KEEP_MS = 400L * 24 * 60 * 60 * 1000
+
+/** o app que a rotina bloqueia por padrão, até ela trocar na edição. */
+internal val DEFAULT_ROUTINE_BLOCK_PACKAGES: Set<String> = setOf("com.twitter.android")
+
+internal data class RoutineGoal(
+    val id: Long,
+    val title: String,
+    /** dias da semana, 1 = segunda ... 7 = domingo, igual aos horários. */
+    val days: Set<Int>,
+    /** horário limite do dia, "HH:mm". */
+    val deadline: String,
+    val difficulty: GoalDifficulty = GoalDifficulty.Media,
+    val blockPackages: Set<String> = DEFAULT_ROUTINE_BLOCK_PACKAGES,
+    val enabled: Boolean = true,
+    val createdAt: Long = 0L
+)
+
+internal fun loadRoutines(prefs: SharedPreferences): List<RoutineGoal> {
+    val json = runCatching { JSONArray(prefs.getString(ROUTINES_KEY, "[]")) }
+        .getOrNull() ?: JSONArray()
+    return (0 until json.length()).mapNotNull { index ->
+        val item = json.optJSONObject(index) ?: return@mapNotNull null
+        val title = item.optString("title").trim()
+        val deadline = item.optString("deadline").trim()
+        if (title.isEmpty() || routineDeadlineMinute(deadline) == null) {
+            return@mapNotNull null
+        }
+        val dayArray = item.optJSONArray("days") ?: JSONArray()
+        val days = (0 until dayArray.length())
+            .mapNotNull { dayArray.optString(it).toIntOrNull() }
+            .filter { it in 1..7 }
+            .toSet()
+        if (days.isEmpty()) return@mapNotNull null
+        val packageArray = item.optJSONArray("packages") ?: JSONArray()
+        RoutineGoal(
+            id = item.optLong("id"),
+            title = title,
+            days = days,
+            deadline = deadline,
+            difficulty = parseGoalDifficulty(item.optString("difficulty"))
+                ?: GoalDifficulty.Media,
+            blockPackages = (0 until packageArray.length())
+                .map { packageArray.optString(it) }
+                .filter { it.isNotBlank() }
+                .toSet(),
+            enabled = item.optBoolean("enabled", true),
+            createdAt = item.optLong("createdAt", 0L)
+        )
+    }
+}
+
+internal fun saveRoutines(prefs: SharedPreferences, routines: List<RoutineGoal>) {
+    val json = JSONArray()
+    routines.forEach { routine ->
+        val dayArray = JSONArray()
+        routine.days.sorted().forEach { dayArray.put(it.toString()) }
+        val packageArray = JSONArray()
+        routine.blockPackages.sorted().forEach(packageArray::put)
+        json.put(
+            JSONObject()
+                .put("id", routine.id)
+                .put("title", routine.title)
+                .put("days", dayArray)
+                .put("deadline", routine.deadline)
+                .put("difficulty", routine.difficulty.id)
+                .put("packages", packageArray)
+                .put("enabled", routine.enabled)
+                .put("createdAt", routine.createdAt)
+        )
+    }
+    prefs.edit().putString(ROUTINES_KEY, json.toString()).apply()
+}
+
+/** cria uma rotina nova; devolve ela, ou null se faltar alguma coisinha. */
+internal fun addRoutine(
+    prefs: SharedPreferences,
+    title: String,
+    days: Set<Int>,
+    deadline: String,
+    difficulty: GoalDifficulty = GoalDifficulty.Media,
+    blockPackages: Set<String> = DEFAULT_ROUTINE_BLOCK_PACKAGES,
+    nowMillis: Long = System.currentTimeMillis()
+): RoutineGoal? {
+    val clean = title.trim()
+    val cleanDays = days.filter { it in 1..7 }.toSet()
+    if (clean.isEmpty() || cleanDays.isEmpty() ||
+        routineDeadlineMinute(deadline.trim()) == null
+    ) return null
+    val routines = loadRoutines(prefs)
+    val nextId = maxOf(nowMillis, (routines.maxOfOrNull { it.id } ?: 0L) + 1)
+    val routine = RoutineGoal(
+        id = nextId,
+        title = clean,
+        days = cleanDays,
+        deadline = deadline.trim(),
+        difficulty = difficulty,
+        blockPackages = blockPackages.filter { it.isNotBlank() }.toSet(),
+        createdAt = nowMillis
+    )
+    saveRoutines(prefs, routines + routine)
+    return routine
+}
+
+private fun routineDeadlineMinute(deadline: String): Int? {
+    val parts = deadline.trim().split(":")
+    if (parts.size != 2) return null
+    val hour = parts[0].toIntOrNull() ?: return null
+    val minute = parts[1].toIntOrNull() ?: return null
+    if (hour !in 0..23 || minute !in 0..59) return null
+    return hour * 60 + minute
+}
+
+/** o instante do horário limite da rotina num dia. */
+internal fun routineDeadlineMillis(
+    routine: RoutineGoal,
+    date: java.time.LocalDate,
+    zone: java.time.ZoneId = java.time.ZoneId.systemDefault()
+): Long {
+    val minute = routineDeadlineMinute(routine.deadline) ?: 0
+    return date.atTime(minute / 60, minute % 60)
+        .atZone(zone).toInstant().toEpochMilli()
+}
+
+/*
+ * o livrinho das rotinas concluídas: "id@data" -> quando concluiu.
+ * é ele que garante pacotinho uma vez por dia e destrava os apps.
+ */
+internal fun loadRoutineDone(prefs: SharedPreferences): Map<String, Long> {
+    val json = runCatching { JSONObject(prefs.getString(ROUTINE_DONE_KEY, "{}") ?: "{}") }
+        .getOrNull() ?: JSONObject()
+    return json.keys().asSequence()
+        .associateWith { key -> json.optLong(key, 0L) }
+        .filterValues { it > 0L }
+}
+
+private fun saveRoutineDone(prefs: SharedPreferences, done: Map<String, Long>) {
+    val json = JSONObject()
+    done.forEach { (key, doneAt) -> json.put(key, doneAt) }
+    prefs.edit().putString(ROUTINE_DONE_KEY, json.toString()).apply()
+}
+
+internal fun routineDoneKey(routineId: Long, date: java.time.LocalDate): String =
+    "$routineId@$date"
+
+internal fun isRoutineDoneOn(
+    prefs: SharedPreferences,
+    routine: RoutineGoal,
+    date: java.time.LocalDate
+): Boolean = routineDoneKey(routine.id, date) in loadRoutineDone(prefs)
+
+/**
+ * marca a rotina de hoje como concluída: bate a meta do dia na
+ * lista de metinhas e rende o pacotinho da dificuldade dela.
+ * devolve false (sem pacotinho) se hoje não é dia dela, se ela
+ * está pausada ou se já foi concluída hoje.
+ */
+internal fun completeRoutineToday(
+    prefs: SharedPreferences,
+    routineId: Long,
+    nowMillis: Long = System.currentTimeMillis()
+): Boolean {
+    val routine = loadRoutines(prefs).firstOrNull { it.id == routineId } ?: return false
+    if (!routine.enabled) return false
+    val today = java.time.Instant.ofEpochMilli(nowMillis)
+        .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    if (today.dayOfWeek.value !in routine.days) return false
+    val done = loadRoutineDone(prefs).toMutableMap()
+    val key = routineDoneKey(routine.id, today)
+    if (key in done) return false
+    // primeiro o livrinho, depois a metinha e o pacotinho: se algo
+    // morrer no meio, perde um pacotinho, mas nunca duplica
+    done[key] = nowMillis
+    saveRoutineDone(
+        prefs,
+        done.filterValues { it >= nowMillis - ROUTINE_DONE_KEEP_MS }
+    )
+    val goals = loadGoals(prefs)
+    val nextId = maxOf(nowMillis, (goals.maxOfOrNull { it.id } ?: 0L) + 1)
+    saveGoals(
+        prefs,
+        goals + LittleGoal(
+            id = nextId,
+            title = routine.title,
+            done = true,
+            doneAt = nowMillis,
+            difficulty = routine.difficulty
+        )
+    )
+    enqueuePendingPack(prefs, routine.difficulty)
+    return true
+}
+
+/**
+ * as rotinas de hoje que já passaram do horário limite sem
+ * concluir: são elas que bloqueiam os apps escolhidos, só até
+ * a meia-noite de hoje ou até ela concluir, o que vier primeiro.
+ */
+internal fun overdueRoutines(
+    prefs: SharedPreferences,
+    nowMillis: Long = System.currentTimeMillis()
+): List<RoutineGoal> {
+    val zone = java.time.ZoneId.systemDefault()
+    val today = java.time.Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+    val done = loadRoutineDone(prefs)
+    return loadRoutines(prefs).filter { routine ->
+        if (!routine.enabled) return@filter false
+        if (today.dayOfWeek.value !in routine.days) return@filter false
+        if (routineDoneKey(routine.id, today) in done) return@filter false
+        val deadline = routineDeadlineMillis(routine, today, zone)
+        // criada depois do horário de hoje: começa a valer amanhã
+        nowMillis >= deadline && routine.createdAt <= deadline
+    }
+}
+
+/** as rotinas atrasadas que bloqueiam esse app agora. */
+internal fun overdueRoutinesForPackage(
+    prefs: SharedPreferences,
+    appPackage: String,
+    nowMillis: Long = System.currentTimeMillis()
+): List<RoutineGoal> =
+    overdueRoutines(prefs, nowMillis).filter { appPackage in it.blockPackages }
+
+/*
+ * a sequência de dias 𖹭
+ *
+ * conta os dias seguidos em que todas as rotininhas daquele
+ * dia foram concluídas. dia sem rotininha marcada não quebra
+ * a sequência (só é pulado), e hoje ainda em aberto também
+ * não quebra: a conta vale até ontem e hoje é chance de
+ * continuar. quebrou, começa de novo sem cobrança nenhuma.
+ */
+internal data class RoutineStreak(
+    /** dias seguidos já fechados (inclui hoje se já fechou). */
+    val days: Int,
+    /** true se hoje já fechou todas as rotininhas dele. */
+    val todayDone: Boolean,
+    /** true se hoje tem rotininha esperando. */
+    val todayPending: Boolean
+)
+
+internal fun routineStreak(
+    prefs: SharedPreferences,
+    today: java.time.LocalDate = java.time.LocalDate.now()
+): RoutineStreak {
+    val routines = loadRoutines(prefs).filter { it.enabled }
+    if (routines.isEmpty()) return RoutineStreak(0, false, false)
+    val done = loadRoutineDone(prefs)
+    fun scheduledOn(date: java.time.LocalDate) = routines.filter { routine ->
+        date.dayOfWeek.value in routine.days &&
+            (routine.createdAt <= 0L ||
+                java.time.Instant.ofEpochMilli(routine.createdAt)
+                    .atZone(java.time.ZoneId.systemDefault())
+                    .toLocalDate() <= date)
+    }
+    fun closedOn(date: java.time.LocalDate): Boolean? {
+        val scheduled = scheduledOn(date)
+        if (scheduled.isEmpty()) return null
+        return scheduled.all { routineDoneKey(it.id, date) in done }
+    }
+    val todayClosed = closedOn(today)
+    var days = 0
+    var date = if (todayClosed == true) today else today.minusDays(1)
+    // teto de segurança: um ano e pouquinho de volta no tempo
+    repeat(400) {
+        when (closedOn(date)) {
+            true -> days++
+            false -> return RoutineStreak(days, todayClosed == true, todayClosed == false)
+            null -> Unit // dia sem rotininha não quebra
+        }
+        date = date.minusDays(1)
+    }
+    return RoutineStreak(days, todayClosed == true, todayClosed == false)
 }

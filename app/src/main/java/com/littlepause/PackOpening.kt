@@ -4,13 +4,13 @@ import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -59,6 +61,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -117,12 +120,12 @@ internal fun rememberPhotocardPhoto(entry: PhotocardCatalogEntry): ImageBitmap? 
 internal fun rememberPhotocardBack(entry: PhotocardCatalogEntry): ImageBitmap? =
     rememberAssetImage(entry.backAsset)
 
-private val SkyTop = Color(0xFF7EC8F7)
-private val SkyBottom = Color(0xFFD8F2FF)
-private val Gold = Color(0xFFF2C14E)
-private val GoldDeep = Color(0xFFD99A26)
-private val CardPink = Color(0xFFF7A8C4)
-private val CardPinkDeep = Color(0xFFE56FA0)
+private val SkyTop = Color(0xFFEDF5F9)
+private val SkyBottom = Color(0xFFFFFFFF)
+private val Gold = Color(0xFFEAD9A8)
+private val GoldDeep = Color(0xFFCBB27A)
+private val CardPink = Color(0xFFF3D3DE)
+private val CardPinkDeep = Color(0xFFDFA9BC)
 
 @Composable
 private fun SkyBackground(rareGlow: Boolean) {
@@ -246,7 +249,7 @@ private fun CardBackFace(entry: PhotocardCatalogEntry? = null, modifier: Modifie
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("𖹭", color = Color.White, fontSize = 44.sp)
-                    Text("little pause", color = Color.White, fontSize = 13.sp, fontFamily = PixelFont)
+                    Text("little pause", color = Color.White, fontSize = 13.sp)
                     Text("illit ✧", color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
                 }
             }
@@ -673,26 +676,83 @@ internal fun Volume3dFaces(
     }
 }
 
-/** o pacotinho dourado inclinado, com serrilha e faixa rosa "5×". */
+/**
+ * o pacotinho fechado, com serrilha e faixa rosa "5×".
+ *
+ * a frente é a arte que ela mandou (photocards/pack-cover.jpg,
+ * com gêmeo .b64): entra inteira em resolução, preenchendo o
+ * pacotinho com corte (ContentScale.Crop), sem achatar nem
+ * rebaixar — o que sobra nas bordas é cortado, como ela pediu.
+ * a arte é clarinha, então os textinhos vão de rosa fundo com
+ * halo branquinho pra continuar legíveis, e a serrilha vira
+ * rosinha translúcida. o verso continua dourado.
+ */
 @Composable
 private fun GoldenPack(modifier: Modifier = Modifier, back: Boolean = false) {
-    Box(modifier.aspectRatio(0.72f).shadow(14.dp, RoundedCornerShape(10.dp))) {
+    val cover = rememberAssetImage(
+        if (back) "" else "photocards/pack-cover.jpg"
+    )
+    val onCover = cover != null
+    val labelColor = if (onCover) Color(0xFF9E5F76) else Color(0xFF8A7350)
+    val labelStyle = TextStyle(
+        shadow = if (onCover) {
+            Shadow(
+                color = Color.White.copy(alpha = 0.9f),
+                offset = Offset(0f, 1f),
+                blurRadius = 7f
+            )
+        } else {
+            null
+        }
+    )
+    Box(
+        modifier.aspectRatio(0.72f)
+            .shadow(14.dp, RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(10.dp))
+    ) {
+        if (cover != null) {
+            Image(
+                bitmap = cover,
+                contentDescription = "arte do pacotinho",
+                contentScale = ContentScale.Crop,
+                // corte um tiquinho mais pra cima, pra guardar
+                // o coração e o olhinho do topo da arte
+                alignment = BiasAlignment(0f, -0.2f),
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         Canvas(Modifier.fillMaxSize()) {
-            // corpo dourado com brilho diagonal
-            drawRect(Brush.linearGradient(listOf(Gold, Color(0xFFFFE29A), GoldDeep, Gold)))
+            if (!onCover) {
+                // corpo dourado com brilho diagonal
+                drawRect(
+                    Brush.linearGradient(
+                        listOf(Gold, Color(0xFFFFE29A), GoldDeep, Gold)
+                    )
+                )
+            }
             // serrilha das bordas de cima e de baixo
+            val toothColor = if (onCover) {
+                RoseDeep.copy(alpha = 0.32f)
+            } else {
+                GoldDeep.copy(alpha = 0.55f)
+            }
             val tooth = 9.dp.toPx()
             var x = 0f
             while (x < size.width) {
                 val top = Path().apply {
-                    moveTo(x, 0f); lineTo(x + tooth / 2, tooth); lineTo(x + tooth, 0f); close()
+                    moveTo(x, 0f)
+                    lineTo(x + tooth / 2, tooth)
+                    lineTo(x + tooth, 0f)
+                    close()
                 }
                 val bottom = Path().apply {
-                    moveTo(x, size.height); lineTo(x + tooth / 2, size.height - tooth)
-                    lineTo(x + tooth, size.height); close()
+                    moveTo(x, size.height)
+                    lineTo(x + tooth / 2, size.height - tooth)
+                    lineTo(x + tooth, size.height)
+                    close()
                 }
-                drawPath(top, GoldDeep.copy(alpha = 0.55f))
-                drawPath(bottom, GoldDeep.copy(alpha = 0.55f))
+                drawPath(top, toothColor)
+                drawPath(bottom, toothColor)
                 x += tooth
             }
         }
@@ -703,26 +763,30 @@ private fun GoldenPack(modifier: Modifier = Modifier, back: Boolean = false) {
         ) {
             Text(
                 if (back) "𖹭" else "illit",
-                color = Color(0xFF8A5A00), fontSize = if (back) 30.sp else 15.sp,
-                fontFamily = PixelFont
+                color = labelColor,
+                fontSize = if (back) 30.sp else 16.sp,
+                                style = labelStyle
             )
             Box(
-                Modifier.fillMaxWidth().background(RoseDeep).padding(vertical = 7.dp),
+                Modifier.fillMaxWidth()
+                    .background(RoseDeep.copy(alpha = 0.94f))
+                    .padding(vertical = 7.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     if (back) "little pause" else "5× photocards",
-                    color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold
+                    color = Color.White, fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
             Text(
                 if (back) "boa sorte, mestra 𖹭" else "𖹭 little pause 𖹭",
-                color = Color(0xFF8A5A00), fontSize = 11.sp
+                color = labelColor, fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold, style = labelStyle
             )
         }
     }
 }
-
 
 /** explosãozinha de confete fofo: coração, estrela e bolinha com gravidade. */
 @Composable
@@ -738,12 +802,16 @@ private fun ParticleBurst(progress: Float, rare: Boolean, modifier: Modifier = M
     Canvas(modifier.fillMaxSize()) {
         val cx = size.width / 2
         val cy = size.height * 0.46f
+        // sai rapidinho e desacelera (ease-out cúbico), a
+        // gravidade puxa no fim e o brilho some suave
+        val eased = 1f - (1f - progress) * (1f - progress) * (1f - progress)
         seeds.forEachIndexed { i, (angle, speed, kind) ->
             val rad = angle * PI / 180f
-            val dist = speed * size.width * 0.55f * progress
+            val dist = speed * size.width * 0.55f * eased
             val x = cx + cos(rad).toFloat() * dist
             val y = cy + sin(rad).toFloat() * dist + progress * progress * size.height * 0.22f
-            val alpha = (1f - progress).coerceIn(0f, 1f)
+            val alpha = ((1f - progress) * (1f - progress) * 1.6f)
+                .coerceIn(0f, 1f)
             val color = palette[i % palette.size].copy(alpha = alpha)
             val r = (if (rare) 7f else 5f) + (i % 3) * 2f
             when (kind) {
@@ -775,6 +843,18 @@ private fun ParticleBurst(progress: Float, rare: Boolean, modifier: Modifier = M
     }
 }
 
+/**
+ * ease-out com passadinha do ponto (overshoot): a carta chega
+ * um tiquinho além e assenta, que nem papel de verdade.
+ * técnica dos princípios clássicos de animação (antecipação,
+ * squash, follow-through e cascata com atraso entre irmãos —
+ * Johnston & Thomas, The Illusion of Life), adaptada aqui.
+ */
+private fun easeOutBack(t: Float, overshoot: Float = 1.35f): Float {
+    val u = t.coerceIn(0f, 1f) - 1f
+    return 1f + (overshoot + 1f) * u * u * u + overshoot * u * u
+}
+
 @Composable
 internal fun PackOpening(
     cards: List<Photocard>,
@@ -792,7 +872,14 @@ internal fun PackOpening(
     val isRare = current != null && current.rarity.ordinal >= PhotocardRarity.Raro.ordinal
 
     val shake = remember { Animatable(0f) }
+    // antecipação: o pacotinho aperta (squash) antes de rasgar;
+    // packDrop é ele caindo depois do rasgo, separado das cartas
+    val squeeze = remember { Animatable(0f) }
+    val packDrop = remember { Animatable(0f) }
     val emerge = remember { Animatable(0f) }
+    // a pilha de cartas entrando em cena (e cada carta nova)
+    val stackIn = remember { Animatable(0f) }
+    val bannerPop = remember { Animatable(0f) }
     val flip = remember { Animatable(0f) }
     val fly = remember { Animatable(0f) }
     val burst = remember { Animatable(1f) }
@@ -819,11 +906,11 @@ internal fun PackOpening(
         val tiltFrom = tiltState.floatValue
         spinJob = scope.launch {
             launch {
-                animate(tiltFrom, -4f, animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow)) { value, _ ->
+                animate(tiltFrom, -4f, animationSpec = spring(dampingRatio = 0.62f, stiffness = 140f)) { value, _ ->
                     tiltState.floatValue = value
                 }
             }
-            animate(current, target, animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow)) { value, _ ->
+            animate(current, target, animationSpec = spring(dampingRatio = 0.62f, stiffness = 140f)) { value, _ ->
                 apply(value)
             }
         }
@@ -834,55 +921,133 @@ internal fun PackOpening(
     // pacotinho respirando, esperando o toque
     val idle = rememberInfiniteTransition(label = "pacotinho")
     val bob by idle.animateFloat(
-        initialValue = -6f, targetValue = 6f,
-        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        initialValue = -5f, targetValue = 5f,
+        animationSpec = infiniteRepeatable(tween(1650, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "flutuando"
     )
     val idleTilt by idle.animateFloat(
-        initialValue = -2f, targetValue = 2f,
-        animationSpec = infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        initialValue = -1.6f, targetValue = 1.6f,
+        animationSpec = infiniteRepeatable(tween(2350, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "balancinho"
     )
 
+    /*
+     * a coreografia da abertura, em tempos: antecipação curta
+     * (aperta, segura um instante, treme crescendo), rasgo com
+     * pausa de impacto, cartas saindo em cascata com overshoot
+     * enquanto o pacotinho cai e some, pilha entrando de cima,
+     * flip em dois tempos (acelera, assenta com molinha) com a
+     * festa no instante em que a frente aparece, e saída da
+     * carta acelerando pra fora. nada disso mexe no sorteio:
+     * as cartas já estavam na coleção antes da animação.
+     */
     suspend fun openPack() {
         busy = true
         spinJob?.cancel()
         if (packSpin % 360f != 0f) {
             val target = (packSpin / 360f).roundToInt() * 360f
-            animate(packSpin, target, animationSpec = tween(260)) { value, _ -> packSpin = value }
+            animate(
+                packSpin, target,
+                animationSpec = tween(240, easing = FastOutSlowInEasing)
+            ) { value, _ -> packSpin = value }
         }
         phase = 1
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        // tremidinha de antecipação, cada vez mais forte
-        repeat(7) { i ->
-            shake.animateTo(if (i % 2 == 0) 1f else -1f, tween(45 - i * 3))
+        // antecipação: aperta (squash) e segura um instante,
+        // que nem respirar fundo antes de rasgar
+        squeeze.animateTo(1f, tween(170, easing = FastOutSlowInEasing))
+        delay(70)
+        // tremidinha crescendo: amplitude sobe, ritmo aperta
+        repeat(9) { i ->
+            val amplitude = 0.25f + 0.75f * (i / 8f)
+            shake.animateTo(
+                if (i % 2 == 0) amplitude else -amplitude,
+                tween(44 - i * 2)
+            )
         }
-        shake.animateTo(0f, tween(40))
+        shake.animateTo(0f, tween(36))
+        // pausa de impacto, bem curtinha, antes do rasgo
+        delay(60)
         phase = 2
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         burstTick += 1
-        emerge.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow))
-        delay(350)
+        // o pacotinho cai acelerando (gravidade) e some,
+        // enquanto as cartas sobem em leque com molinha
+        scope.launch {
+            squeeze.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
+        }
+        scope.launch {
+            packDrop.animateTo(
+                1f,
+                tween(640, easing = CubicBezierEasing(0.55f, 0f, 0.85f, 0.36f))
+            )
+        }
+        emerge.animateTo(
+            1f,
+            spring(dampingRatio = 0.68f, stiffness = 220f)
+        )
+        // follow-through: deixa o leque assentar e ser lido
+        delay(240)
         phase = 3
         busy = false
+        scope.launch {
+            stackIn.snapTo(0f)
+            stackIn.animateTo(
+                1f,
+                spring(dampingRatio = 0.68f, stiffness = 240f)
+            )
+        }
     }
 
     suspend fun revealCard() {
         busy = true
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        flip.animateTo(180f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow))
-        burstTick += 1
         shine.snapTo(0f)
+        bannerPop.snapTo(0f)
+        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        // a festa entra quando a frente aparece (meio do giro),
+        // não só depois que ele termina de assentar
+        scope.launch {
+            delay(330)
+            burstTick += 1
+            if (isRare) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                flashTick += 1
+            }
+        }
+        // flip em dois tempos: acelera até quase lá e assenta
+        // com molinha, passadinha de leve dos 180°
+        flip.animateTo(
+            166f,
+            tween(360, easing = CubicBezierEasing(0.55f, 0f, 0.85f, 0.4f))
+        )
+        flip.animateTo(
+            180f,
+            spring(dampingRatio = 0.55f, stiffness = 260f)
+        )
+        // brilho varrendo a foto logo depois de assentar
+        scope.launch {
+            delay(70)
+            shine.animateTo(1f, tween(680, easing = FastOutSlowInEasing))
+        }
         if (isRare) {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            flashTick += 1
+            scope.launch {
+                delay(90)
+                bannerPop.animateTo(
+                    1f,
+                    spring(dampingRatio = 0.38f, stiffness = 320f)
+                )
+            }
         }
         busy = false
     }
 
     suspend fun nextCard() {
         busy = true
-        fly.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium))
+        // saída acelerando pra fora, em arco, sem frear no fim
+        fly.animateTo(
+            1f,
+            tween(380, easing = CubicBezierEasing(0.5f, 0f, 0.8f, 0.4f))
+        )
         index += 1
         revealed = false
         cardSpin = 0f
@@ -890,7 +1055,21 @@ internal fun PackOpening(
         flip.snapTo(0f)
         fly.snapTo(0f)
         shine.snapTo(0f)
-        if (index >= cards.size) phase = 4
+        bannerPop.snapTo(0f)
+        if (index >= cards.size) {
+            phase = 4
+            burstTick += 1
+        } else {
+            // a próxima já entra subindo, sem esperar a entrada
+            // acabar pra ela poder tocar de novo
+            scope.launch {
+                stackIn.snapTo(0f)
+                stackIn.animateTo(
+                    1f,
+                    spring(dampingRatio = 0.7f, stiffness = 300f)
+                )
+            }
+        }
         busy = false
     }
 
@@ -898,19 +1077,19 @@ internal fun PackOpening(
     LaunchedEffect(burstTick) {
         if (burstTick > 0) {
             burst.snapTo(0f)
-            burst.animateTo(1f, tween(if (isRare) 1300 else 900, easing = LinearEasing))
+            burst.animateTo(
+                1f,
+                tween(if (isRare && phase == 3) 1400 else 1050, easing = LinearEasing)
+            )
         }
     }
     LaunchedEffect(flashTick) {
         if (flashTick > 0) {
-            flashAlpha.snapTo(0.85f)
-            flashAlpha.animateTo(0f, tween(700))
-        }
-    }
-    LaunchedEffect(revealed, index) {
-        if (revealed) {
-            delay(320)
-            shine.animateTo(1f, tween(750, easing = FastOutSlowInEasing))
+            flashAlpha.snapTo(0.75f)
+            flashAlpha.animateTo(
+                0f,
+                tween(650, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))
+            )
         }
     }
 
@@ -926,14 +1105,18 @@ internal fun PackOpening(
     }
 
     Box(Modifier.fillMaxSize().clickable(enabled = !busy) { performTap() }) {
-        SkyBackground(rareGlow = revealed && isRare && phase == 3)
+        // o brilho de rara só entra com a frente aparecendo,
+        // pra não entregar a raridade antes do flip
+        SkyBackground(
+            rareGlow = revealed && isRare && phase == 3 && flip.value > 90f
+        )
 
         Column(
             Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("seu ${difficulty.packLabel} 𖹭", color = Ink, fontSize = 26.sp, fontFamily = PixelFont)
+            Text("seu ${difficulty.packLabel} 𖹭", color = Ink, fontSize = 26.sp)
             Text(
                 when (phase) {
                     0 -> "arrasta pra girar 𖹭 toca pra abrir"
@@ -951,21 +1134,26 @@ internal fun PackOpening(
                     0, 1, 2 -> {
                         // as 5 cartas com o verso oficial da era saindo em leque de trás do pacote
                         if (phase == 2) {
+                            // cascata: cada carta sai um tiquinho
+                            // depois da vizinha e passa do ponto
+                            // antes de assentar no leque
                             repeat(cards.size.coerceAtMost(5)) { i ->
-                                val local = ((emerge.value * 1.6f) - i * 0.15f).coerceIn(0f, 1f)
+                                val local = ((emerge.value * 1.5f) - i * 0.12f)
+                                    .coerceIn(0f, 1f)
+                                val eased = easeOutBack(local)
                                 CardBackFace(
                                     entry = cards[i].entry,
                                     modifier = Modifier.width(180.dp)
                                         .offset {
                                             IntOffset(
-                                                ((i - 2) * 34 * local).dp.roundToPx(),
-                                                (-local * (150 - kotlin.math.abs(i - 2) * 22)).dp.roundToPx()
+                                                ((i - 2) * 34 * eased).dp.roundToPx(),
+                                                (-eased * (150 - kotlin.math.abs(i - 2) * 22)).dp.roundToPx()
                                             )
                                         }
                                         .graphicsLayer {
-                                            rotationZ = (i - 2) * 9f * local
-                                            alpha = local
-                                            val sc = 0.8f + 0.2f * local
+                                            rotationZ = (i - 2) * 9f * eased
+                                            alpha = (local * 1.6f).coerceIn(0f, 1f)
+                                            val sc = 0.78f + 0.22f * eased
                                             scaleX = sc; scaleY = sc
                                         }
                                 )
@@ -976,19 +1164,26 @@ internal fun PackOpening(
                         // douradas de ladinho; toque abre
                         val packShowingBack = cos(packSpin * PI / 180f) < 0.0
                         val packTilt = packTiltState.floatValue
-                        val packAlpha = 1f - emerge.value * 0.55f
+                        // depois do rasgo ele cai e some de vez,
+                        // sem ficar fantasma atrás das cartas
+                        val packAlpha = 1f - packDrop.value
                         val packTiltZ = -12f +
-                            (if (phase == 0) idleTilt else shake.value * 3f) +
-                            emerge.value * 18f
-                        val packScale = 1f +
-                            kotlin.math.abs(shake.value) * 0.03f -
-                            emerge.value * 0.15f
+                            (if (phase == 0) idleTilt else shake.value * 3.5f) -
+                            squeeze.value * 3f +
+                            packDrop.value * 24f
+                        val packScale = 1f -
+                            squeeze.value * 0.055f +
+                            kotlin.math.abs(shake.value) * 0.035f -
+                            packDrop.value * 0.12f +
+                            if (phase == 0) bob / 5f * 0.008f else 0f
                         Box(
                             Modifier.width(215.dp)
                                 .offset {
                                     IntOffset(
                                         (shake.value * 7).dp.roundToPx(),
-                                        ((if (phase == 0) bob else 0f) + emerge.value * 480).dp.roundToPx()
+                                        ((if (phase == 0) bob else 0f) +
+                                            squeeze.value * 7f +
+                                            packDrop.value * 520f).dp.roundToPx()
                                     )
                                 }
                                 .dragToSpin3d(
@@ -1068,14 +1263,27 @@ internal fun PackOpening(
 
                     3 -> {
                         if (current != null) {
+                            // a pilha entra subindo do leque, com
+                            // as de trás um tiquinho atrasadas
+                            val stackEased = easeOutBack(stackIn.value, 1.1f)
                             for (behind in 2 downTo 1) {
                                 if (index + behind < cards.size) {
                                     CardBackFace(
                                         entry = cards[index + behind].entry,
                                         modifier = Modifier.width(225.dp)
-                                            .offset { IntOffset((behind * 14).dp.roundToPx(), (behind * 10).dp.roundToPx()) }
+                                            .offset {
+                                                IntOffset(
+                                                    (behind * 14).dp.roundToPx(),
+                                                    (behind * 10 +
+                                                        (1f - stackEased) * -46f)
+                                                        .dp.roundToPx()
+                                                )
+                                            }
                                             .rotate(behind * 4f)
-                                            .graphicsLayer { alpha = 0.9f }
+                                            .graphicsLayer {
+                                                alpha = 0.9f *
+                                                    stackIn.value.coerceIn(0f, 1f)
+                                            }
                                     )
                                 }
                             }
@@ -1085,18 +1293,25 @@ internal fun PackOpening(
                             val cardAngle = flip.value + cardSpin
                             val cardShowingFront = cos(cardAngle * PI / 180f) < 0.0
                             val cardTilt = cardTiltState.floatValue
-                            val cardAlpha = 1f - fly.value * 0.85f
-                            val cardTiltZ = -4f + fly.value * 42f
+                            val cardAlpha = (1f - fly.value * 0.85f) *
+                                stackIn.value.coerceIn(0f, 1f)
+                            val cardTiltZ = -4f + fly.value * 42f +
+                                (1f - stackEased) * -5f
                             // pop no meio do giro, igual carta de verdade pulando
                             val cardPop = 1f + 0.10f *
                                 kotlin.math.abs(sin(cardAngle * PI / 180f).toFloat())
-                            val cardScale = cardPop * (1f - fly.value * 0.62f)
+                            val cardScale = cardPop *
+                                (1f - fly.value * 0.62f) *
+                                (0.88f + 0.12f * stackEased)
                             Box(
                                 Modifier.width(235.dp)
                                     .offset {
                                         IntOffset(
                                             (fly.value * 350).dp.roundToPx(),
-                                            (-fly.value * fly.value * 230 + fly.value * 40).dp.roundToPx()
+                                            (-fly.value * fly.value * 230 +
+                                                fly.value * 40 +
+                                                (1f - stackEased) * -64f)
+                                                .dp.roundToPx()
                                         )
                                     }
                                     .dragToSpin3d(
@@ -1190,17 +1405,16 @@ internal fun PackOpening(
                                     modifier = Modifier.matchParentSize()
                                 )
                             }
-                            if (revealed && isRare && cardShowingFront) {
-                                val pop by animateFloatAsState(
-                                    targetValue = 1f,
-                                    animationSpec = spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium),
-                                    label = "faixinha"
-                                )
+                            if (revealed && isRare && cardShowingFront &&
+                                bannerPop.value > 0.01f
+                            ) {
+                                val pop = bannerPop.value
                                 Box(
                                     Modifier.align(Alignment.TopCenter)
                                         .graphicsLayer {
                                             scaleX = pop; scaleY = pop
                                             rotationZ = -3f + 3f * pop
+                                            alpha = pop.coerceIn(0f, 1f)
                                         }
                                         .background(
                                             Brush.horizontalGradient(listOf(GoldDeep, Gold, GoldDeep)),
@@ -1211,7 +1425,7 @@ internal fun PackOpening(
                                     Text(
                                         "✧ ${current.rarity.label} ✧",
                                         color = Color.White, fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold, fontFamily = PixelFont
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }

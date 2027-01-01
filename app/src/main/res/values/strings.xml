@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">little pause</string>
+    <string name="widget_rotininhas_desc">próxima rotininha e pacotinhos esperando</string>
+    <string name="widget_agua_desc">copinhos de água de hoje</string>
+    <string name="widget_sequencia_desc">dias seguidos de rotininhas</string>
 </resources>

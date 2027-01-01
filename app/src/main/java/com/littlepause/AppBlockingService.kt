@@ -31,6 +31,7 @@ class AppBlockingService : Service() {
     private var overlayPrimary: TextView? = null
     private var overlayEscape: TextView? = null
     private var overlayPackage: String? = null
+    private var overlayRoutineKey: String = ""
     private var countdownTask: Runnable? = null
     private var foregroundPackage: String? = null
     private val foregroundActivities = linkedMapOf<String, String>()
@@ -39,6 +40,7 @@ class AppBlockingService : Service() {
     private var lastQueryTime = 0L
     private var temporarilyAllowedUntil = 0L
     private var lastUsageAccountedAt = 0L
+    private var lastPauseGoalCheckAt = 0L
     private var usageDay = ""
     private val dailyUsageMillis = mutableMapOf<String, Long>()
 
@@ -113,6 +115,13 @@ class AppBlockingService : Service() {
         }
 
         val now = System.currentTimeMillis()
+        // a metinha automática da pausa: período que acabou sem furar
+        // bate a meta e rende pacotinho (PauseGoal.kt). uma vez por
+        // minuto basta, o polling aqui é bem mais rapidinho que isso
+        if (now - lastPauseGoalCheckAt >= 60_000L) {
+            lastPauseGoalCheckAt = now
+            runCatching { checkPauseGoals(prefs, now) }
+        }
         val usageStats = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
         accountForegroundTime(now)
         val events = usageStats.queryEvents(lastQueryTime, now)
@@ -157,12 +166,20 @@ class AppBlockingService : Service() {
             effectivePackage != null && effectivePackage in legacyApps
         val dailyLimitReached = effectivePackage != null && effectivePackage != packageName &&
             isDailyLimitReached(prefs, effectivePackage)
+        // rotina de hoje que passou do horário sem concluir bloqueia os
+        // apps escolhidos dela até concluir (Goals.kt). o little pause
+        // nunca entra: effectivePackage == packageName não bloqueia
+        val overdueRoutines = if (effectivePackage != null && effectivePackage != packageName) {
+            runCatching { overdueRoutinesForPackage(prefs, effectivePackage, now) }
+                .getOrDefault(emptyList())
+        } else emptyList()
         val shouldBlock = now >= temporarilyAllowedUntil && effectivePackage != null &&
             effectivePackage != packageName &&
-            (dailyLimitReached || (if (hasNewSchedules) scheduledForThisApp else legacyShouldBlock))
+            (dailyLimitReached || overdueRoutines.isNotEmpty() ||
+                (if (hasNewSchedules) scheduledForThisApp else legacyShouldBlock))
 
         if (shouldBlock && effectivePackage != null) {
-            showPauseScreen(effectivePackage, dailyLimitReached)
+            showPauseScreen(effectivePackage, dailyLimitReached, overdueRoutines)
         } else {
             hidePauseScreen()
         }
@@ -290,20 +307,27 @@ class AppBlockingService : Service() {
 
     /* ── a telinha da pausa ───────────────────────────────────── */
 
-    private fun showPauseScreen(blockedPackage: String, dailyLimitReached: Boolean) {
+    private fun showPauseScreen(
+        blockedPackage: String,
+        dailyLimitReached: Boolean,
+        overdueRoutines: List<RoutineGoal> = emptyList()
+    ) {
         if (!android.provider.Settings.canDrawOverlays(this)) return
         val label = appLabel(blockedPackage)
+        val routineKey = overdueRoutines.joinToString(",") { it.id.toString() }
         if (overlay != null) {
-            if (overlayPackage != blockedPackage) {
+            if (overlayPackage != blockedPackage || overlayRoutineKey != routineKey) {
+                // mudou o app ou o motivo (rotina atrasou/concluiu com a
+                // telinha aberta): remonta pra mostrar os botões certos
                 hidePauseScreen()
             } else {
-                overlayLabel?.text = messageFor(label, dailyLimitReached)
+                overlayLabel?.text = messageFor(label, dailyLimitReached, overdueRoutines)
                 return
             }
         }
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(AndroidColor.rgb(255, 253, 246))
+            setBackgroundColor(AndroidColor.WHITE)
             isClickable = true
             isFocusable = true
         }
@@ -316,8 +340,10 @@ class AppBlockingService : Service() {
         column.addView(text("୨୧", 20f, ROSE, center = true))
         column.addView(text("uma pausinha antes de continuar", 25f, INK, center = true, top = 10))
         column.addView(
-            text(messageFor(label, dailyLimitReached), 13f, MUTED, center = true, top = 10)
-                .also { overlayLabel = it }
+            text(
+                messageFor(label, dailyLimitReached, overdueRoutines),
+                13f, MUTED, center = true, top = 10
+            ).also { overlayLabel = it }
         )
         column.addView(text("𖹭", 34f, ROSE, center = true, top = 18))
         column.addView(
@@ -325,13 +351,39 @@ class AppBlockingService : Service() {
                 .also { overlayTimer = it }
         )
 
-        val primary = actionButton("voltar para o meu dia", filled = true) {
+        if (overdueRoutines.isNotEmpty()) {
+            // concluir daqui mesmo, sem esperar a respiração: é o caminho
+            // de saída da rotina atrasada, sempre acessível. conclui as
+            // rotinas que estão bloqueando esse app e a telinha some
+            // (se outro motivo ainda bloquear, ela volta com ele)
+            val complete = actionButton("já fiz 𖹭 marcar concluído", filled = true) {
+                val prefs = getSharedPreferences(KeepAlive.PREFS, MODE_PRIVATE)
+                overdueRoutines.forEach { routine ->
+                    runCatching { completeRoutineToday(prefs, routine.id) }
+                }
+                hidePauseScreen()
+            }
+            column.addView(complete, buttonParams(top = 18))
+
+            val openApp = actionButton("abrir o little pause", filled = false) {
+                hidePauseScreen()
+                val open = Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { startActivity(open) }
+            }
+            column.addView(openApp, buttonParams(top = 8))
+        }
+
+        val primary = actionButton(
+            "voltar para o meu dia",
+            filled = overdueRoutines.isEmpty()
+        ) {
             hidePauseScreen()
             val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { startActivity(home) }
         }.also { overlayPrimary = it }
-        column.addView(primary, buttonParams(top = 18))
+        column.addView(primary, buttonParams(top = if (overdueRoutines.isEmpty()) 18 else 8))
 
         val escape = actionButton("continuar por 1 minutinho", filled = false) {
             registerEscape()
@@ -380,13 +432,26 @@ class AppBlockingService : Service() {
         if (!added) return
         overlay = root
         overlayPackage = blockedPackage
+        overlayRoutineKey = routineKey
         startBreathingCountdown()
     }
 
-    private fun messageFor(label: String, dailyLimitReached: Boolean): String = if (dailyLimitReached) {
-        "o tempinho de hoje de «$label» já foi. amanhã ele volta cheio de novidades 𖹭"
-    } else {
-        "«$label» fica quietinho por enquanto. você escolheu esse horário para respirar."
+    private fun messageFor(
+        label: String,
+        dailyLimitReached: Boolean,
+        overdueRoutines: List<RoutineGoal> = emptyList()
+    ): String = when {
+        overdueRoutines.isNotEmpty() -> {
+            val routines = overdueRoutines.joinToString(" · ") {
+                "«${it.title}» (era até às ${it.deadline})"
+            }
+            "antes do «$label», sua rotininha de hoje: $routines. " +
+                "conclui aqui ou no little pause e ele volta 𖹭"
+        }
+        dailyLimitReached ->
+            "o tempinho de hoje de «$label» já foi. amanhã ele volta cheio de novidades 𖹭"
+        else ->
+            "«$label» fica quietinho por enquanto. você escolheu esse horário para respirar."
     }
 
     private fun startBreathingCountdown() {
@@ -428,6 +493,9 @@ class AppBlockingService : Service() {
 
     private fun registerEscape() {
         val prefs = getSharedPreferences(KeepAlive.PREFS, MODE_PRIVATE)
+        // furar marca o(s) período(s) ativo(s) desse app como furado(s):
+        // esse período não bate a metinha automática (PauseGoal.kt)
+        runCatching { markPauseGoalEscape(prefs, overlayPackage) }
         val today = java.time.LocalDate.now().toString()
         val count = if (prefs.getString("escape_day", "") == today) prefs.getInt("escape_count", 0) else 0
         prefs.edit()
@@ -444,6 +512,7 @@ class AppBlockingService : Service() {
         }
         overlay = null
         overlayPackage = null
+        overlayRoutineKey = ""
         overlayLabel = null
         overlayTimer = null
         overlayPrimary = null
@@ -471,7 +540,7 @@ class AppBlockingService : Service() {
             textSize = 13f
             gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT
-            setTextColor(if (filled) AndroidColor.WHITE else MUTED)
+            setTextColor(if (filled) INK else MUTED)
             background = if (filled) rounded(ROSE, 18) else roundedWithStroke(16)
             setPadding(dp(22), dp(13), dp(22), dp(13))
             isClickable = true
@@ -493,8 +562,8 @@ class AppBlockingService : Service() {
     }
 
     private fun roundedWithStroke(radius: Int): GradientDrawable = GradientDrawable().apply {
-        setColor(AndroidColor.rgb(255, 253, 246))
-        setStroke(dp(1), AndroidColor.rgb(243, 198, 216))
+        setColor(AndroidColor.WHITE)
+        setStroke(dp(1), AndroidColor.rgb(238, 231, 234))
         cornerRadius = dp(radius).toFloat()
     }
 
@@ -552,9 +621,9 @@ class AppBlockingService : Service() {
         private const val ESCAPE_WINDOW_MS = 60_000L
         const val ACTION_STOP = "com.littlepause.STOP_BLOCKING"
 
-        private val ROSE = AndroidColor.rgb(242, 124, 167)
-        private val ROSE_DEEP = AndroidColor.rgb(233, 79, 138)
-        private val INK = AndroidColor.rgb(74, 43, 79)
-        private val MUTED = AndroidColor.rgb(138, 107, 132)
+        private val ROSE = AndroidColor.rgb(233, 185, 201)
+        private val ROSE_DEEP = AndroidColor.rgb(190, 126, 150)
+        private val INK = AndroidColor.rgb(36, 36, 36)
+        private val MUTED = AndroidColor.rgb(139, 133, 137)
     }
 }

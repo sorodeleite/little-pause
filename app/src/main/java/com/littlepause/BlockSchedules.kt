@@ -24,11 +24,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
-private val ScheduleRose = Color(0xFFF27CA7)
-private val ScheduleInk = Color(0xFF4A2B4F)
-private val ScheduleMuted = Color(0xFF8A6B84)
-private val SchedulePaper = Color(0xFFFFFDF6)
-private val ScheduleBlush = Color(0xFFFDEBF2)
+private val ScheduleRose = Color(0xFFBE7E96)
+private val ScheduleInk = Color(0xFF242424)
+private val ScheduleMuted = Color(0xFF8B8589)
+private val SchedulePaper = Color(0xFFFFFFFF)
+private val ScheduleBlush = Color(0xFFFCEAF0)
 private val ScheduleDays = listOf("D", "S", "T", "Q", "Q", "S", "S")
 private val ScheduleDayKeys = listOf("7", "1", "2", "3", "4", "5", "6")
 
@@ -127,8 +127,8 @@ fun BlockSchedulesCard(onChanged: () -> Unit = {}) {
         showEditor = true
     }
 
-    Card(colors = CardDefaults.cardColors(containerColor = SchedulePaper), shape = RoundedCornerShape(8.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = SchedulePaper), shape = RoundedCornerShape(26.dp)) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("horários de bloqueio  𖹭", color = ScheduleInk, fontSize = 18.sp, fontWeight = FontWeight.Medium)
@@ -137,7 +137,7 @@ fun BlockSchedulesCard(onChanged: () -> Unit = {}) {
                 TextButton(onClick = { openEditor(null) }) { Text("+ horário", color = ScheduleRose) }
             }
             if (schedules.isEmpty()) {
-                Column(Modifier.fillMaxWidth().background(ScheduleBlush, RoundedCornerShape(7.dp)).padding(15.dp),
+                Column(Modifier.fillMaxWidth().background(ScheduleBlush, RoundedCornerShape(20.dp)).padding(18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("𖹭", color = ScheduleRose, fontSize = 22.sp)
                     Text("nenhum horário por aqui ainda", color = ScheduleInk, fontSize = 13.sp)
@@ -145,8 +145,8 @@ fun BlockSchedulesCard(onChanged: () -> Unit = {}) {
                 }
             } else {
                 schedules.forEachIndexed { index, schedule ->
-                    Column(Modifier.fillMaxWidth().border(0.8.dp, Color(0xFFF3C6D8), RoundedCornerShape(8.dp))
-                        .background(Color(0xFFFFFDF6), RoundedCornerShape(8.dp)).padding(12.dp),
+                    Column(Modifier.fillMaxWidth().border(1.dp, Color(0xFFEEE7EA), RoundedCornerShape(20.dp))
+                        .background(Color.White, RoundedCornerShape(20.dp)).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -160,7 +160,7 @@ fun BlockSchedulesCard(onChanged: () -> Unit = {}) {
                                 val i = schedules.indexOfFirst { it.id == schedule.id }
                                 if (i >= 0) schedules[i] = schedule.copy(enabled = enabled)
                                 persist()
-                            }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ScheduleRose))
+                            }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFFE9B9C9)))
                         }
                         Text(schedule.packages.mapNotNull { pkg -> apps.firstOrNull { it.packageName == pkg }?.label }.joinToString(" · ").ifBlank { "nenhum aplicativo selecionado" },
                             color = ScheduleMuted, fontSize = 11.sp)
@@ -194,7 +194,7 @@ fun BlockSchedulesCard(onChanged: () -> Unit = {}) {
                         ScheduleDays.forEachIndexed { index, label ->
                             val key = ScheduleDayKeys[index]
                             val active = key in days
-                            Box(Modifier.weight(1f).background(if (active) ScheduleBlush else Color(0xFFFDEBF2), CircleShape)
+                            Box(Modifier.weight(1f).background(if (active) ScheduleBlush else Color(0xFFF7F5F3), CircleShape)
                                 .clickable { days = if (active) days - key else days + key }.padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center) {
                                 Text(label, color = if (active) ScheduleRose else ScheduleMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)

@@ -45,6 +45,9 @@ class MainActivity : ComponentActivity() {
     // token que sobe a cada link de metinha aplicado: a aba metas
     // observa e relê as metas, sem reprocessar o mesmo link
     private var goalLinkToken by mutableStateOf(0)
+    // widget tocado: aba pedida + token pra abrir a dietinha
+    private var widgetTab by mutableStateOf<String?>(null)
+    private var openDietToken by mutableStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,10 +56,17 @@ class MainActivity : ComponentActivity() {
         // link que abriu o app: só aplica na criação de verdade.
         // girar a tela recria a activity com savedInstanceState, e aí
         // o mesmo intent não pode bater a meta de novo
-        if (savedInstanceState == null) handleGoalLink(intent)
+        if (savedInstanceState == null) {
+            handleGoalLink(intent)
+            handleWidgetIntent(intent)
+        }
         setContent {
             LittlePauseTheme {
-                LittlePauseApp(goalLinkToken = goalLinkToken)
+                LittlePauseApp(
+                    goalLinkToken = goalLinkToken,
+                    widgetTab = widgetTab,
+                    openDietToken = openDietToken
+                )
             }
         }
     }
@@ -65,6 +75,15 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleGoalLink(intent)
+        handleWidgetIntent(intent)
+    }
+
+    /** toque num widget da tela inicial: abre na aba certa. */
+    private fun handleWidgetIntent(intent: Intent?) {
+        val tab = intent?.getStringExtra(EXTRA_OPEN_TAB) ?: return
+        widgetTab = tab
+        if (intent.getBooleanExtra(EXTRA_OPEN_DIET, false)) openDietToken += 1
+        updateLittleWidgets(this)
     }
 
     /**
@@ -106,11 +125,11 @@ private fun LittlePauseTheme(content: @Composable () -> Unit) {
     val base = Typography()
     MaterialTheme(
         colorScheme = lightColorScheme(
-            primary = Rose,
+            primary = RoseDeep,
             onPrimary = Color.White,
             secondary = MintDeep,
             onSecondary = Color.White,
-            background = Cream,
+            background = Paper,
             onBackground = Ink,
             surface = Paper,
             onSurface = Ink,
@@ -128,52 +147,106 @@ private fun LittlePauseTheme(content: @Composable () -> Unit) {
 
 internal enum class PauseTab(val label: String, val mark: String) {
     Casinha("casinha", "𖹭"),
-    Hoje("hoje", "𖹭"),
     Metas("metas", "★"),
+    Binder("binder", "✿"),
     Pausas("pausas", "☁")
 }
 
 @Composable
-private fun LittlePauseApp(goalLinkToken: Int = 0) {
+private fun LittlePauseApp(
+    goalLinkToken: Int = 0,
+    widgetTab: String? = null,
+    openDietToken: Int = 0
+) {
     val context = LocalContext.current
     val prefs = remember {
         context.getSharedPreferences(KeepAlive.PREFS, Context.MODE_PRIVATE)
     }
     var tab by remember {
-        mutableStateOf(if (goalLinkToken > 0) PauseTab.Metas else PauseTab.Casinha)
+        mutableStateOf(
+            if (goalLinkToken > 0 || widgetTab == "metas") PauseTab.Metas
+            else PauseTab.Casinha
+        )
     }
+    var settingsOpen by remember { mutableStateOf(false) }
 
     // link de metinha com o app aberto: pula pra aba metas
     LaunchedEffect(goalLinkToken) {
         if (goalLinkToken > 0) tab = PauseTab.Metas
     }
 
+    // widget tocado: pula pra aba que ele pediu
+    LaunchedEffect(widgetTab, openDietToken) {
+        when (widgetTab) {
+            "metas" -> tab = PauseTab.Metas
+            "binder" -> tab = PauseTab.Binder
+            "pausas" -> tab = PauseTab.Pausas
+            "casinha" -> tab = PauseTab.Casinha
+        }
+        if (widgetTab != null) settingsOpen = false
+    }
+
     // se a pausa estava ligada e o serviço cochilou, volta a vigiar ao abrir o app
     LaunchedEffect(Unit) {
+        // metinha automática da pausa: período encerrado sem furar
+        // bate a meta e rende pacotinho, mesmo com o celular tendo
+        // ficado desligado na hora do fim (PauseGoal.kt)
+        runCatching { checkPauseGoals(prefs) }
         loadPixelFont(context)
         loadAppleEmojiFont(context)
         if (KeepAlive.isBlockingEnabled(context)) KeepAlive.start(context)
     }
 
     Scaffold(
-        containerColor = Cream,
+        containerColor = Paper,
         contentWindowInsets = WindowInsets.safeDrawing,
-        bottomBar = { PauseBottomBar(tab) { tab = it } }
+        topBar = {
+            // a engrenagem das configurações, sempre no topo
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "little pause", color = Ink, fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "⚙",
+                    color = if (settingsOpen) RoseDeep else Ink,
+                    fontSize = 22.sp,
+                    modifier = Modifier
+                        .background(
+                            if (settingsOpen) Blush else Sand,
+                            RoundedCornerShape(16.dp)
+                        )
+                        .clickable { settingsOpen = !settingsOpen }
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
+                )
+            }
+        },
+        bottomBar = {
+            PauseBottomBar(tab) {
+                tab = it
+                settingsOpen = false
+            }
+        }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             // a casinha fica viva atrás das outras abas, pra não recarregar
             // o site (nem perder o lugar no diário) a cada troca de aba
-            CasinhaScreen(active = tab == PauseTab.Casinha)
-            when (tab) {
+            CasinhaScreen(active = tab == PauseTab.Casinha && !settingsOpen)
+            if (settingsOpen) {
+                SettingsScreen(prefs = prefs, onBack = { settingsOpen = false })
+            } else when (tab) {
                 PauseTab.Casinha -> Unit
 
-                PauseTab.Hoje -> HomeScreen(
+                PauseTab.Metas -> GoalsScreen(
                     prefs = prefs,
-                    onOpenGoals = { tab = PauseTab.Metas },
-                    onOpenPause = { tab = PauseTab.Pausas }
+                    refreshToken = goalLinkToken,
+                    openDietToken = openDietToken
                 )
 
-                PauseTab.Metas -> GoalsScreen(prefs = prefs, refreshToken = goalLinkToken)
+                PauseTab.Binder -> BinderScreen(prefs = prefs)
 
                 PauseTab.Pausas -> PauseScreen(
                     prefs = prefs,
@@ -186,32 +259,35 @@ private fun LittlePauseApp(goalLinkToken: Int = 0) {
 
 @Composable
 private fun PauseBottomBar(selected: PauseTab, onSelect: (PauseTab) -> Unit) {
-    Column(Modifier.gingham(cell = 11.dp)) {
+    val folderColors = listOf(Blush, Color(0xFFF6EEDD), Color(0xFFE8EFF5), Color(0xFFEAF2EC))
+    Column(Modifier.background(Color.White)) {
         LaceTrim()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            PauseTab.entries.forEach { item ->
+            PauseTab.entries.forEachIndexed { index, item ->
                 val active = item == selected
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .background(if (active) Rose else Color.Transparent, RoundedCornerShape(16.dp))
                         .clickable { onSelect(item) }
-                        .padding(vertical = 7.dp),
+                        .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Text(item.mark, color = if (active) Paper else RoseDeep, fontSize = 14.sp, fontFamily = PixelFont)
+                    PastelFolderIcon(
+                        mark = item.mark,
+                        container = if (active) folderColors[index] else Sand,
+                        active = active
+                    )
                     Text(
                         item.label,
-                        color = if (active) Paper else Muted,
-                        fontSize = 10.sp,
-                        fontFamily = PixelFont,
+                        color = if (active) Ink else Muted,
+                        fontSize = 11.sp,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
                     )
                 }

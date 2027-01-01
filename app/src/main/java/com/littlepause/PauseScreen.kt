@@ -102,9 +102,9 @@ internal fun PauseScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().gridPaper().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(top = 16.dp, bottom = 22.dp)
+        modifier = Modifier.fillMaxSize().gridPaper().padding(horizontal = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+        contentPadding = PaddingValues(top = 24.dp, bottom = 34.dp)
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -114,7 +114,7 @@ internal fun PauseScreen(
         }
 
         item {
-            SoftCard(container = if (blocking) Blush else Paper) {
+            SoftCard(container = Paper) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
@@ -134,10 +134,10 @@ internal fun PauseScreen(
                         if (blocking) confirmOff = true else enableBlocking()
                     },
                     modifier = Modifier.fillMaxWidth().height(46.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(22.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (blocking) Sand else Rose,
-                        contentColor = if (blocking) Ink else Paper
+                        containerColor = if (blocking) Sand else Blush,
+                        contentColor = Ink
                     )
                 ) {
                     Text(if (blocking) "desligar por hoje" else "ligar a pausa", fontSize = 13.sp)
@@ -148,74 +148,7 @@ internal fun PauseScreen(
             }
         }
 
-        item {
-            SoftCard {
-                SectionHeader(
-                    title = "para a pausa funcionar",
-                    detail = "o Android pede algumas licenças; nada além do necessário",
-                    action = {
-                        TextButton(onClick = { refresh += 1 }) {
-                            Text("verificar", color = RoseDeep, fontSize = 11.sp)
-                        }
-                    }
-                )
-                PermissionRow(
-                    title = "acesso ao uso dos apps",
-                    detail = "para saber qual app está na sua frente",
-                    ok = usageAllowed,
-                    onOpen = { openUsageSettings(context) }
-                )
-                PermissionRow(
-                    title = "sobrepor outros apps",
-                    detail = "para mostrar a telinha da pausa",
-                    ok = overlayAllowed,
-                    onOpen = { openOverlaySettings(context) }
-                )
-                PermissionRow(
-                    title = "notificações",
-                    detail = "para o lembrete das 22h e o aviso de pausa ativa",
-                    ok = notificationsAllowed,
-                    onOpen = {
-                        if (Build.VERSION.SDK_INT >= 33) {
-                            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            refresh += 1
-                        }
-                    }
-                )
-            }
-        }
-
-        item {
-            SoftCard(container = if (batteryFree) Lilac else Paper) {
-                Text(
-                    if (batteryFree) "o little pause pode ficar acordado 𖹭"
-                    else "não deixe o Android cortar as asinhas dele",
-                    color = Ink, fontSize = 15.sp
-                )
-                Text(
-                    if (batteryFree)
-                        "a economia de bateria não vai mais fechar a pausa quando a tela apagar. " +
-                            "em alguns celulares (Xiaomi, Samsung, Motorola) vale liberar também o \"iniciar automaticamente\"."
-                    else "quando a tela apaga, o Android às vezes fecha apps que ficam de vigia. " +
-                        "liberar a economia de bateria mantém a pausa viva — sem exageros, só o necessário.",
-                    color = Muted, fontSize = 11.sp
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!batteryFree) {
-                        Button(
-                            onClick = { KeepAlive.openBatterySettings(context); refresh += 1 },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Rose, contentColor = Paper),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
-                        ) { Text("liberar a bateria", fontSize = 12.sp) }
-                    }
-                    TextButton(onClick = { KeepAlive.start(context) }) {
-                        Text("reacender agora", color = RoseDeep, fontSize = 11.sp)
-                    }
-                }
-            }
-        }
+        item { RemindersSection(prefs) }
 
         item {
             BlockSchedulesCard(onChanged = { refresh += 1 })
@@ -248,21 +181,6 @@ internal fun PauseScreen(
             }
         }
 
-        item {
-            SoftCard(container = Sand) {
-                Text("como a pausa se comporta 𖹭", color = Ink, fontSize = 15.sp)
-                Text(
-                    "• quando um app bloqueado abre, aparece uma telinha calma com um respiro de 15 segundos\n" +
-                        "• \"continuar por 1 minutinho\" existe, mas cada fuga aumenta o respiro da próxima (até 45 s)\n" +
-                        "• nada aqui mexe nas suas configurações, não desinstala apps e não esconde o próprio ícone\n" +
-                        "• seus horários e limites ficam só no seu celular",
-                    color = Muted, fontSize = 11.sp
-                )
-                TextButton(onClick = onOpenGoals, contentPadding = PaddingValues(0.dp)) {
-                    Text("ver as metas ✿", color = RoseDeep, fontSize = 11.sp)
-                }
-            }
-        }
     }
 
     if (confirmOff) {
@@ -284,7 +202,7 @@ internal fun PauseScreen(
 }
 
 @Composable
-private fun PermissionRow(
+internal fun PermissionRow(
     title: String,
     detail: String,
     ok: Boolean,
@@ -293,8 +211,8 @@ private fun PermissionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (ok) Lilac else Blush, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .background(if (ok) Sand else Blush, RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(if (ok) "✓" else "○", color = if (ok) RoseDeep else Muted, fontSize = 13.sp)
@@ -313,7 +231,7 @@ private fun PermissionRow(
     }
 }
 
-private fun hasUsageAccess(context: Context): Boolean {
+internal fun hasUsageAccess(context: Context): Boolean {
     val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
     return appOps.checkOpNoThrow(
         AppOpsManager.OPSTR_GET_USAGE_STATS,
@@ -322,17 +240,17 @@ private fun hasUsageAccess(context: Context): Boolean {
     ) == AppOpsManager.MODE_ALLOWED
 }
 
-private fun canNotify(context: Context): Boolean = Build.VERSION.SDK_INT < 33 ||
+internal fun canNotify(context: Context): Boolean = Build.VERSION.SDK_INT < 33 ||
     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
     PackageManager.PERMISSION_GRANTED
 
-private fun openUsageSettings(context: Context) {
+internal fun openUsageSettings(context: Context) {
     runCatching {
         context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
 
-private fun openOverlaySettings(context: Context) {
+internal fun openOverlaySettings(context: Context) {
     runCatching {
         context.startActivity(
             Intent(

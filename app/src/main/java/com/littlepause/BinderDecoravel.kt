@@ -6,8 +6,14 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.media.ExifInterface
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,9 +51,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,12 +86,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -184,7 +196,14 @@ internal enum class CardSort(val label: String) {
     Quantity("repetidos")
 }
 
-private val albumOrder = mapOf("super real me" to 0, "i'll like you" to 1, "bomb" to 2)
+private val albumOrder = mapOf(
+    "super real me" to 0,
+    "i'll like you" to 1,
+    "bomb" to 2,
+    "not cute anymore" to 3,
+    "mamihlapinatapai" to 4,
+    "break even" to 5
+)
 
 internal fun sortedPhotocards(
     entries: List<PhotocardCatalogEntry>,
@@ -255,11 +274,11 @@ private val stickerPalette = listOf(
 private data class PageBackground(val label: String, val base: Color, val stripe: Color?)
 
 private val pageBackgrounds = listOf(
-    PageBackground("rosa", Color(0xFFFBE9F0), null),
-    PageBackground("lavanda", Color(0xFFEEE6FA), null),
-    PageBackground("creme", Color(0xFFFFF6E8), null),
-    PageBackground("xadrez rosa", Color(0xFFF9EEF2), Color(0xFFF0D3DE)),
-    PageBackground("xadrez lavanda", Color(0xFFF3EEFB), Color(0xFFDFD2F2))
+    PageBackground("rosa", Color(0xFFFDF3F6), null),
+    PageBackground("lavanda", Color(0xFFF6F2FA), null),
+    PageBackground("creme", Color(0xFFFFFBF3), null),
+    PageBackground("xadrez rosa", Color(0xFFFFFEFE), Color(0xFFF6E3EA)),
+    PageBackground("xadrez lavanda", Color(0xFFFFFEFE), Color(0xFFEAE3F2))
 )
 
 private fun Modifier.pageBackground(index: Int): Modifier = drawWithContent {
@@ -797,69 +816,226 @@ private fun BinderRings(modifier: Modifier = Modifier) {
 }
 
 /**
+ * o sininho do chaveirinho: um "timtim" sintetizado na hora,
+ * sem arquivo de som e sem permissão nova. são duas batidinhas
+ * de sino (fundamental + parciais inarmônicos com decaimento
+ * exponencial, que nem sininho de verdade), volume baixinho.
+ * throttle de 380ms pra mexer rápido não virar metralhadora, e
+ * cada AudioTrack se libera sozinho quando acaba de tocar.
+ */
+private class KeychainBell {
+    private var track: AudioTrack? = null
+    private var lastPlayMs = 0L
+    private val pcm: ShortArray by lazy { synthesize() }
+
+    fun timtim() {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastPlayMs < 380L) return
+        lastPlayMs = now
+        runCatching {
+            releaseTrack()
+            val bell = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(SAMPLE_RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build()
+                )
+                .setBufferSizeInBytes(pcm.size * 2)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+            track = bell
+            bell.write(pcm, 0, pcm.size)
+            bell.setNotificationMarkerPosition(pcm.size)
+            bell.setPlaybackPositionUpdateListener(
+                object : AudioTrack.OnPlaybackPositionUpdateListener {
+                    override fun onMarkerReached(finished: AudioTrack?) {
+                        if (finished === track) releaseTrack()
+                    }
+
+                    override fun onPeriodicNotification(track: AudioTrack?) = Unit
+                },
+                Handler(Looper.getMainLooper())
+            )
+            bell.setVolume(0.55f)
+            bell.play()
+        }.onFailure { releaseTrack() }
+    }
+
+    fun release() = releaseTrack()
+
+    private fun releaseTrack() {
+        track?.let { old ->
+            runCatching { old.stop() }
+            old.release()
+        }
+        track = null
+    }
+
+    private fun synthesize(): ShortArray {
+        val frames = SAMPLE_RATE // 1 segundinho de cauda
+        val samples = ShortArray(frames)
+        // as duas batidinhas do timtim: dó agudinho e mi, a
+        // segunda um tiquinho depois e mais baixinho
+        val strikes = listOf(
+            Triple(0.0, 2093.0, 0.55),
+            Triple(0.16, 2637.0, 0.38)
+        )
+        // parciais de sino: razão pra fundamental, peso e
+        // velocidade do decaimento (os agudos morrem primeiro)
+        val partials = listOf(
+            Triple(1.0, 1.0, 5.5),
+            Triple(2.76, 0.35, 14.0),
+            Triple(5.40, 0.12, 26.0),
+            Triple(8.93, 0.05, 42.0)
+        )
+        for (i in 0 until frames) {
+            val t = i.toDouble() / SAMPLE_RATE
+            var value = 0.0
+            for ((start, fundamental, gain) in strikes) {
+                val local = t - start
+                if (local < 0.0) continue
+                // ataque rapidinho mas sem clique
+                val attack = 1.0 - exp(-local * 320.0)
+                for ((ratio, weight, decay) in partials) {
+                    value += gain * weight * attack * exp(-local * decay) *
+                        sin(2.0 * PI * fundamental * ratio * local)
+                }
+            }
+            samples[i] = (value * 0.16 * Short.MAX_VALUE)
+                .toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                .toShort()
+        }
+        return samples
+    }
+
+    private companion object {
+        const val SAMPLE_RATE = 44100
+    }
+}
+
+/**
  * o chaveirinho pendurado no topo da lombada 𖹭
  *
  * argolinha e correntinha desenhadas, pingente embaixo girando em
  * 3D: arrastar pro lado gira o pingente (rotationY com câmera,
- * igual ao diário 3D do quartinho) e ele balança com spring ao
- * soltar, que nem chaveiro de verdade. toque rapidinho dá um
- * girinho completo comemorativo. o verso é rosinha com 𖹭, pra
- * foto não aparecer espelhada quando ele vira de costas.
+ * igual ao diário 3D do quartinho) e desloca o pêndulo; ao
+ * soltar, ele cai e balança com gravidade de verdade (integra
+ * ângulo e velocidade angular quadro a quadro, com
+ * amortecimento, até parar no prumo). toque rapidinho dá um
+ * girinho completo comemorativo e um empurrãozinho no pêndulo.
+ * mexer nele faz "timtim" de sininho. o verso é só o 𖹭 livre,
+ * sem cartãozinho, pra foto não aparecer espelhada quando ele
+ * vira de costas (photocard mostra o verso oficial da era).
  * o gesto é só dele: não abre a capa nem cola adesivo.
  */
 @Composable
 private fun BinderKeychain(charm: String, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current.density
     val rotationY = remember(charm) { Animatable(0f) }
-    val swing = remember(charm) { Animatable(0f) }
+    // o pêndulo: ângulo em graus a partir do prumo e velocidade
+    // angular em graus/segundo. começa deslocadinho pra já
+    // balançar de leve quando aparece, que nem pendurado agora.
+    var angle by remember(charm) { mutableFloatStateOf(5f) }
+    var angularVelocity by remember(charm) { mutableFloatStateOf(0f) }
+    var physicsJob by remember(charm) { mutableStateOf<Job?>(null) }
     var spinning by remember(charm) { mutableStateOf(false) }
+    // altura da frente, pro verso livre ocupar o mesmo lugar
+    var pendantHeightPx by remember(charm) { mutableIntStateOf(0) }
+    val bell = remember(charm) { KeychainBell() }
+    DisposableEffect(charm) {
+        onDispose {
+            physicsJob?.cancel()
+            bell.release()
+        }
+    }
+
+    // gravidade de verdade: α = -(g/L)·sin(θ) - c·ω, integrado
+    // em passinhos. g/L = 39/s² dá período de ~1s (chaveirinho
+    // de verdade seria rápido demais e viraria tremedeira);
+    // c = 0,85/s amortece em poucos balanços, sem parar seco.
+    fun startPendulum() {
+        physicsJob?.cancel()
+        physicsJob = scope.launch {
+            var lastFrame = withFrameNanos { it }
+            while (true) {
+                val frame = withFrameNanos { it }
+                val dt = ((frame - lastFrame) / 1_000_000_000f)
+                    .coerceIn(0f, 1f / 30f)
+                lastFrame = frame
+                if (dt > 0f) {
+                    val step = dt / 4f
+                    repeat(4) {
+                        val thetaRad = (angle * PI / 180.0).toFloat()
+                        val acceleration =
+                            -2235f * sin(thetaRad) - 0.85f * angularVelocity
+                        angularVelocity += acceleration * step
+                        angle += angularVelocity * step
+                    }
+                }
+                if (abs(angle) < 0.08f && abs(angularVelocity) < 1.2f) {
+                    angle = 0f
+                    angularVelocity = 0f
+                    break
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(charm) { startPendulum() }
+
+    // velocidade do giro 3D durante o arrasto, pra soltar com
+    // embalo em vez de frear de repente
+    var spinVelocity by remember(charm) { mutableFloatStateOf(0f) }
+    var lastDragMs by remember(charm) { mutableStateOf(0L) }
 
     fun settle() {
+        // volta pra frente (ou pra volta completa mais perto)
+        // com o embalo do arrasto, e o pêndulo segue sozinho
+        val target = (rotationY.value / 360f).roundToInt() * 360f
         scope.launch {
-            // volta pra frente (ou pra volta completa mais perto) e
-            // balança até parar, molinha de chaveiro
-            val target = (rotationY.value / 360f).roundToInt() * 360f
-            launch {
-                rotationY.animateTo(
-                    target,
-                    spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessLow
-                    )
-                )
-            }
-            swing.animateTo(
-                0f,
+            rotationY.animateTo(
+                target,
                 spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
                     stiffness = Spring.StiffnessLow
-                )
+                ),
+                initialVelocity = spinVelocity.coerceIn(-720f, 720f)
             )
         }
+        if (abs(angularVelocity) > 200f) bell.timtim()
+        startPendulum()
     }
 
     Column(
         modifier.width(92.dp)
             .pointerInput(charm) {
                 detectTapGestures {
+                    bell.timtim()
+                    // empurrãozinho no pêndulo, no sentido que
+                    // ele já vai (ou pra direita, se parado)
+                    angularVelocity +=
+                        if (angularVelocity < -20f) -175f else 175f
+                    startPendulum()
                     if (!spinning) {
                         spinning = true
                         scope.launch {
-                            launch {
-                                swing.animateTo(10f, tween(180))
-                                swing.animateTo(
-                                    0f,
-                                    spring(
-                                        dampingRatio = Spring.DampingRatioLowBouncy,
-                                        stiffness = Spring.StiffnessLow
-                                    )
+                            try {
+                                rotationY.animateTo(
+                                    rotationY.value + 360f,
+                                    tween(720, easing = FastOutSlowInEasing)
                                 )
+                            } finally {
+                                spinning = false
                             }
-                            rotationY.animateTo(
-                                rotationY.value + 360f,
-                                tween(750, easing = FastOutSlowInEasing)
-                            )
-                            spinning = false
                         }
                     }
                 }
@@ -867,113 +1043,167 @@ private fun BinderKeychain(charm: String, modifier: Modifier = Modifier) {
             .pointerInput(charm) {
                 detectDragGestures(
                     onDragStart = {
+                        bell.timtim()
+                        physicsJob?.cancel()
+                        spinVelocity = 0f
+                        lastDragMs = 0L
                         scope.launch {
                             rotationY.stop()
-                            swing.stop()
+                            spinning = false
                         }
                     },
                     onDragEnd = { settle() },
                     onDragCancel = { settle() }
                 ) { change, dragAmount ->
                     change.consume()
+                    // arrastar desloca o pêndulo: o dedo anda no
+                    // arco do pingente (~105dp da argolinha)
+                    val radiusPx = 105f * density
+                    val deltaAngle =
+                        (dragAmount.x / radiusPx * 180f / PI.toFloat())
+                    val before = angle
+                    angle = (angle + deltaAngle).coerceIn(-58f, 58f)
+                    val applied = angle - before
+                    val now = change.uptimeMillis
+                    if (lastDragMs > 0L && now > lastDragMs) {
+                        val dtSec = (now - lastDragMs) / 1000f
+                        val instantAngular =
+                            (applied / dtSec).coerceIn(-420f, 420f)
+                        angularVelocity =
+                            angularVelocity * 0.6f + instantAngular * 0.4f
+                        val instantSpin =
+                            (dragAmount.x * 0.65f / dtSec)
+                                .coerceIn(-900f, 900f)
+                        spinVelocity =
+                            spinVelocity * 0.6f + instantSpin * 0.4f
+                    }
+                    lastDragMs = now
                     scope.launch {
                         rotationY.snapTo(rotationY.value + dragAmount.x * 0.65f)
-                        swing.snapTo(
-                            (swing.value + dragAmount.x * 0.10f).coerceIn(-22f, 22f)
-                        )
                     }
                 }
             },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // a argolinha presa no topo da lombada e a correntinha
+        // a argolinha presa no topo da lombada (o ponto fixo)
         Box(
             Modifier.size(17.dp).clip(CircleShape)
                 .background(Color.White.copy(alpha = 0.65f), CircleShape)
                 .border(2.5.dp, DiaryRose, CircleShape)
         )
+        // correntinha e pingente balançando juntos a partir da
+        // argolinha, que nem chaveiro pendurado de verdade
         Column(
-            Modifier.offset(y = (-4).dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(1.dp)
-        ) {
-            repeat(3) { index ->
-                Box(
-                    Modifier.size(width = 7.dp, height = 11.dp)
-                        .border(1.8.dp, DiaryRose, CircleShape)
-                        .graphicsLayer { rotationZ = if (index % 2 == 0) 14f else -14f }
-                )
-            }
-        }
-        // o pingente, girando e balançando a partir da correntinha
-        Box(
-            Modifier.offset(y = (-3).dp).graphicsLayer {
-                this.rotationY = rotationY.value
-                rotationX = -5f
-                rotationZ = swing.value
+            Modifier.offset(y = (-4).dp).graphicsLayer {
+                rotationZ = angle
                 transformOrigin = TransformOrigin(0.5f, 0f)
-                cameraDistance = 8f * density
             },
-            contentAlignment = Alignment.Center
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            val showingBack = cos(Math.toRadians(rotationY.value.toDouble())) < 0.0
-            // se o pingente é photocard, o verso é o fundo oficial da era
-            val backEntry = if (charm.startsWith("card:")) {
-                photocardCatalog.firstOrNull { it.id == charm.removePrefix("card:") }
-            } else {
-                null
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                repeat(3) { index ->
+                    Box(
+                        Modifier.size(width = 7.dp, height = 11.dp)
+                            .border(1.8.dp, DiaryRose, CircleShape)
+                            .graphicsLayer {
+                                rotationZ = if (index % 2 == 0) 14f else -14f
+                            }
+                    )
+                }
             }
-            val backPhoto = backEntry?.let { rememberPhotocardBack(it) }
-            if (showingBack && backPhoto != null && backEntry != null) {
-                Box(
-                    Modifier.size(width = 66.dp, height = 96.dp)
-                        .shadow(5.dp, RoundedCornerShape(12.dp))
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White, RoundedCornerShape(12.dp))
-                        .border(2.dp, Color.White, RoundedCornerShape(12.dp))
-                        .padding(3.dp)
-                ) {
-                    Image(
-                        bitmap = backPhoto,
-                        contentDescription = "verso do photocard ${backEntry.albumEra}",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
-                    )
-                    Box(
-                        Modifier.align(Alignment.TopCenter).padding(top = 4.dp)
-                            .size(9.dp).clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.85f), CircleShape)
-                            .border(1.5.dp, DiaryRose, CircleShape)
-                    )
+            // o pingente, girando em 3D a partir da correntinha
+            Box(
+                Modifier.offset(y = (-3).dp).graphicsLayer {
+                    this.rotationY = rotationY.value
+                    rotationX = -5f
+                    transformOrigin = TransformOrigin(0.5f, 0f)
+                    cameraDistance = 8f * density
+                },
+                contentAlignment = Alignment.Center
+            ) {
+                val showingBack =
+                    cos(Math.toRadians(rotationY.value.toDouble())) < 0.0
+                // se o pingente é photocard, o verso é o fundo oficial da era
+                val backEntry = if (charm.startsWith("card:")) {
+                    photocardCatalog.firstOrNull {
+                        it.id == charm.removePrefix("card:")
+                    }
+                } else {
+                    null
                 }
-            } else if (showingBack) {
-                // o verso rosinha, sem foto espelhada
-                Column(
-                    Modifier.size(width = 66.dp, height = 82.dp)
-                        .shadow(4.dp, RoundedCornerShape(16.dp))
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(DiaryRoseSoft, RoundedCornerShape(16.dp))
-                        .border(2.dp, Color.White, RoundedCornerShape(16.dp))
-                        .padding(top = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
+                val backPhoto = backEntry?.let { rememberPhotocardBack(it) }
+                if (showingBack && backPhoto != null && backEntry != null) {
                     Box(
-                        Modifier.size(9.dp).clip(CircleShape)
-                            .background(Color.White, CircleShape)
-                            .border(1.5.dp, DiaryRose, CircleShape)
-                    )
-                    Text("𖹭", color = DiaryRose, fontSize = 26.sp)
-                    Text("little pause", color = DiaryMuted, fontSize = 8.sp)
+                        Modifier.size(width = 66.dp, height = 96.dp)
+                            .shadow(5.dp, RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White, RoundedCornerShape(12.dp))
+                            .border(2.dp, Color.White, RoundedCornerShape(12.dp))
+                            .padding(3.dp)
+                    ) {
+                        Image(
+                            bitmap = backPhoto,
+                            contentDescription =
+                                "verso do photocard ${backEntry.albumEra}",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                                .clip(RoundedCornerShape(9.dp))
+                        )
+                        Box(
+                            Modifier.align(Alignment.TopCenter)
+                                .padding(top = 4.dp)
+                                .size(9.dp).clip(CircleShape)
+                                .background(
+                                    Color.White.copy(alpha = 0.85f),
+                                    CircleShape
+                                )
+                                .border(1.5.dp, DiaryRose, CircleShape)
+                        )
+                    }
+                } else if (showingBack) {
+                    // o verso livre, sem cartãozinho: só o 𖹭,
+                    // ocupando a altura da frente pra não pular
+                    val backHeight = if (pendantHeightPx > 0) {
+                        with(LocalDensity.current) { pendantHeightPx.toDp() }
+                    } else {
+                        82.dp
+                    }
+                    Column(
+                        Modifier.width(84.dp).height(backHeight),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text("𖹭", color = DiaryRose, fontSize = 40.sp)
+                        Text("little pause", color = DiaryMuted, fontSize = 8.sp)
+                    }
+                } else {
+                    Box(Modifier.onSizeChanged { pendantHeightPx = it.height }) {
+                        KeychainPendant(charm)
+                    }
                 }
-            } else {
-                KeychainPendant(charm)
             }
         }
     }
 }
 
-/** a frente do pingente: símbolozinho, adesivo, foto dela ou photocard. */
+/** a argolinha pequenininha que prende o pingente na correntinha. */
+@Composable
+private fun KeychainJumpRing(modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(11.dp).clip(CircleShape)
+            .border(2.dp, DiaryRose, CircleShape)
+    )
+}
+
+/**
+ * a frente do pingente, livre sem disquinho de acrílico:
+ * símbolozinho grandão sem fundo, adesivo ou foto dela no
+ * formato dela (transparência preservada, sem recorte redondo
+ * nem moldura) ou o mini photocard, que continua card.
+ */
 @Composable
 private fun KeychainPendant(charm: String) {
     val imported = rememberImportedBitmap(
@@ -1006,7 +1236,8 @@ private fun KeychainPendant(charm: String) {
                         bitmap = photo,
                         contentDescription = "chaveirinho ${entry.title}",
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
+                        modifier = Modifier.fillMaxSize()
+                            .clip(RoundedCornerShape(9.dp))
                     )
                 } else {
                     Box(
@@ -1034,52 +1265,36 @@ private fun KeychainPendant(charm: String) {
             }
         }
         bitmap != null -> {
-            // adesivinho ou foto dela em acrílico rosinha
-            Box(
-                Modifier.size(74.dp)
-                    .shadow(4.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.82f), CircleShape)
-                    .border(2.dp, DiaryRoseSoft, CircleShape)
-                    .padding(9.dp),
-                contentAlignment = Alignment.Center
-            ) {
+            // adesivinho ou foto dela, livre no formato dela:
+            // cabe em 84×104dp mantendo a proporção, sem
+            // recortar, sem moldura e sem fundo
+            val aspect = bitmap.width.toFloat() / bitmap.height.toFloat()
+            val widthDp = minOf(84f, 104f * aspect)
+            val heightDp = widthDp / aspect
+            Box(contentAlignment = Alignment.TopCenter) {
                 Image(
                     bitmap = bitmap,
                     contentDescription = "chaveirinho",
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.padding(top = 5.dp)
+                        .size(width = widthDp.dp, height = heightDp.dp)
                 )
-                Box(
-                    Modifier.align(Alignment.TopCenter)
-                        .size(9.dp).clip(CircleShape)
-                        .background(Color.White, CircleShape)
-                        .border(1.5.dp, DiaryRose, CircleShape)
-                )
+                KeychainJumpRing()
             }
         }
         else -> {
-            // símbolozinho da paleta, grandão no disquinho de acrílico
+            // símbolozinho da paleta, grandão e livre, sem disquinho
             Box(
-                Modifier.size(74.dp)
-                    .shadow(4.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.82f), CircleShape)
-                    .border(2.dp, DiaryRoseSoft, CircleShape),
+                Modifier.size(width = 76.dp, height = 80.dp),
                 contentAlignment = Alignment.Center
             ) {
                 EmojiText(
                     charm.removePrefix("glyph:"),
-                    fontSize = 38.sp,
+                    fontSize = 54.sp,
                     color = DiaryRose,
                     modifier = Modifier.padding(top = 8.dp)
                 )
-                Box(
-                    Modifier.align(Alignment.TopCenter).padding(top = 5.dp)
-                        .size(9.dp).clip(CircleShape)
-                        .background(Color.White, CircleShape)
-                        .border(1.5.dp, DiaryRose, CircleShape)
-                )
+                KeychainJumpRing(Modifier.align(Alignment.TopCenter))
             }
         }
     }
@@ -2171,8 +2386,30 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        "pendurado no topo da lombada: arrasta ele pra " +
-                            "girar em 3d, toca rapidinho pra dar um girinho",
+                        "pendurado no topo da lombada: arrasta e solta " +
+                            "que ele balança com gravidade e faz timtim, " +
+                            "toca rapidinho pra dar um girinho",
+                        color = DiaryMuted, fontSize = 11.sp, lineHeight = 15.sp
+                    )
+                    // uma foto da galeria como pingente, livre e
+                    // sem circulozinho em volta
+                    Text(
+                        if (volume.keychain?.startsWith("img:") == true) {
+                            "🖼 trocar a foto da galeria"
+                        } else {
+                            "🖼 uma foto da galeria"
+                        },
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(CircleShape)
+                            .background(DiaryRose, CircleShape)
+                            .clickable { pickKeychainPhoto() }
+                            .padding(horizontal = 16.dp, vertical = 9.dp)
+                    )
+                    Text(
+                        "a foto fica livre no chaveirinho, no formato " +
+                            "dela, sem moldura redonda 𖹭",
                         color = DiaryMuted, fontSize = 11.sp, lineHeight = 15.sp
                     )
                     StickerPalette(

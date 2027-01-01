@@ -45,10 +45,10 @@ internal fun UpdateSection() {
         AppUpdater.autoCheckIfDue(context)
     }
 
-    SoftCard(container = if (state.hasUpdate) Blush else Paper) {
+    SoftCard(container = Paper) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("atualizações 𖹭", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text("baixar a última versão 𖹭", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Text(
                     when {
                         state.checking -> "procurando uma versão nova no github…"
@@ -87,8 +87,8 @@ internal fun UpdateSection() {
                         }
                     },
                     enabled = !state.downloading,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Rose, contentColor = Color.White),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Blush, contentColor = Ink),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                 ) {
                     Text(
@@ -225,7 +225,7 @@ private fun UpdateDialog(onClose: () -> Unit) {
 private fun VersionPill(label: String, value: String, highlight: Boolean = false) {
     Column(
         modifier = Modifier
-            .background(if (highlight) Blush else Sand, RoundedCornerShape(12.dp))
+            .background(if (highlight) Blush else Sand, RoundedCornerShape(18.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Text(label, color = Muted, fontSize = 9.sp)
@@ -240,7 +240,7 @@ private fun PrimaryAction(label: String, enabled: Boolean = true, onClick: () ->
         enabled = enabled,
         modifier = Modifier.fillMaxWidth().height(46.dp),
         shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Rose, contentColor = Color.White)
+        colors = ButtonDefaults.buttonColors(containerColor = Blush, contentColor = Ink)
     ) {
         Text(label, fontSize = 13.sp)
     }
@@ -251,7 +251,7 @@ private fun NoteBlock(title: String, text: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Cream, RoundedCornerShape(16.dp))
+            .background(Sand, RoundedCornerShape(20.dp))
             .padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {

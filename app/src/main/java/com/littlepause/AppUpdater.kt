@@ -20,10 +20,14 @@ import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private const val API_LATEST = "https://api.github.com/repos/sorodeleite/little-pause/releases/latest"
-private const val API_RECENT = "https://api.github.com/repos/sorodeleite/little-pause/releases?per_page=5"
+// o código mora num repositório privado; os APKs saem no repositório público
+// de releases. o endereço antigo fica de reserva durante a transição.
+private const val API_LATEST = "https://api.github.com/repos/sorodeleite/little-pause-releases/releases/latest"
+private const val API_RECENT = "https://api.github.com/repos/sorodeleite/little-pause-releases/releases?per_page=5"
+private const val API_LATEST_OLD = "https://api.github.com/repos/sorodeleite/little-pause/releases/latest"
+private const val API_RECENT_OLD = "https://api.github.com/repos/sorodeleite/little-pause/releases?per_page=5"
 private const val APK_ASSET = "little-pause.apk"
-private const val RELEASES_PAGE = "https://github.com/sorodeleite/little-pause/releases"
+private const val RELEASES_PAGE = "https://github.com/sorodeleite/little-pause-releases/releases"
 private const val UPDATER_PREFS = "little_pause_updater"
 private const val KEY_LAST_CHECK = "last_check"
 private const val KEY_DOWNLOAD_ID = "download_id"
@@ -292,7 +296,10 @@ object AppUpdater {
 
     private suspend fun fetchUpdates(context: Context): Payload = withContext(Dispatchers.IO) {
         val latestJson = runCatching { getJson(API_LATEST) }.getOrNull()
+            ?: runCatching { getJson(API_LATEST_OLD) }.getOrNull()
         val recentJson = runCatching { getJsonArray(API_RECENT) }.getOrNull()
+            ?.takeIf { it.length() > 0 }
+            ?: runCatching { getJsonArray(API_RECENT_OLD) }.getOrNull()
 
         val latest = latestJson?.let { release ->
             val assets = release.optJSONArray("assets")
