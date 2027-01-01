@@ -127,7 +127,8 @@ const tr=s=>DIC[LG]?.[s]||s,useLang=k=>{LG=LANGS[k]?k:'ko';if(LG==='zh')zhF();co
 const $=i=>document.getElementById(i),calm0=matchMedia('(prefers-reduced-motion:reduce)').matches,root=document.documentElement.style;
 /* ---- 화면의 모든 점을 같은 크기로 맞춘다. u = 게임 점 하나의 CSS 크기이고, CSS에서는 0.1rem이 점 하나다 ---- */
 let REC=null,now=new Date(),still=calm0,u=1,GW=0,GH=0;
-function fit(){const d=devicePixelRatio||1,w=innerWidth,h=innerHeight;let k=Math.max(1,Math.ceil(1.3*d-.01));while(k>1&&(w*d/k<236||h*d/k<360))k--;while(Math.min(w,h)*d/k>520)k++;u=k/d;GW=Math.ceil(w/u);GH=Math.ceil(h/u);root.fontSize=u*10+'px';document.documentElement.classList.toggle('slim',GW<256)}
+/* escala pelo tamanho CSS da tela (alvo ~248 unidades de largura): no WebView do Android o devicePixelRatio pode vir 1 e a casinha ficava miudinha, com layout largo de desktop */
+function fit(){const d=devicePixelRatio||1,w=innerWidth,h=innerHeight;const u0=Math.max(w/248,h/560),k=Math.max(2,Math.round(u0*d*2));u=k/(2*d);GW=Math.ceil(w/u);GH=Math.ceil(h/u);root.fontSize=u*10+'px';document.documentElement.classList.toggle('slim',GW<256)}
 fit();
 /* ---- 도트 그리기 도구 ---- */
 const HEART='M8 14.5C2 9.8 .6 7 .6 4.6.6 2.2 2.4.8 4.4.8 6 .8 7.2 1.6 8 3 8.800 1.600 10 .8 11.600.8c2 0 3.800 1.400 3.800 3.800 0 2.400-1.400 5.200-7.400 9.900z';
