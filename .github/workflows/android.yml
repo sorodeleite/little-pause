@@ -43,12 +43,10 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Prepare the same signing key used by My Sleep Angel
+      - name: Prepare the little pause signing key
         run: |
           mkdir -p signing
-          curl --fail --location --silent --show-error \
-            https://raw.githubusercontent.com/sorodeleite/sleep-my-angel/main/android/keystore/sleep-my-angel.jks \
-            --output signing/little-pause.jks
+          base64 --decode signing/little-pause.jks.b64 > signing/little-pause.jks
           test -s signing/little-pause.jks
 
       - name: Build signed release APK

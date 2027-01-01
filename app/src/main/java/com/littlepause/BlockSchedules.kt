@@ -24,11 +24,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
-private val ScheduleRose = Color(0xFFC17E93)
-private val ScheduleInk = Color(0xFF463529)
-private val ScheduleMuted = Color(0xFF7D6B5E)
-private val SchedulePaper = Color(0xFFFFFDFC)
-private val ScheduleBlush = Color(0xFFFDEEF1)
+private val ScheduleRose = Color(0xFFF27CA7)
+private val ScheduleInk = Color(0xFF4A2B4F)
+private val ScheduleMuted = Color(0xFF8A6B84)
+private val SchedulePaper = Color(0xFFFFFDF6)
+private val ScheduleBlush = Color(0xFFFDEBF2)
 private val ScheduleDays = listOf("D", "S", "T", "Q", "Q", "S", "S")
 private val ScheduleDayKeys = listOf("7", "1", "2", "3", "4", "5", "6")
 
@@ -145,8 +145,8 @@ fun BlockSchedulesCard(onChanged: () -> Unit = {}) {
                 }
             } else {
                 schedules.forEachIndexed { index, schedule ->
-                    Column(Modifier.fillMaxWidth().border(0.8.dp, Color(0xFFEADBDD), RoundedCornerShape(8.dp))
-                        .background(Color(0xFFFFFEFD), RoundedCornerShape(8.dp)).padding(12.dp),
+                    Column(Modifier.fillMaxWidth().border(0.8.dp, Color(0xFFF3C6D8), RoundedCornerShape(8.dp))
+                        .background(Color(0xFFFFFDF6), RoundedCornerShape(8.dp)).padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -194,7 +194,7 @@ fun BlockSchedulesCard(onChanged: () -> Unit = {}) {
                         ScheduleDays.forEachIndexed { index, label ->
                             val key = ScheduleDayKeys[index]
                             val active = key in days
-                            Box(Modifier.weight(1f).background(if (active) ScheduleBlush else Color(0xFFF5F3F3), CircleShape)
+                            Box(Modifier.weight(1f).background(if (active) ScheduleBlush else Color(0xFFFDEBF2), CircleShape)
                                 .clickable { days = if (active) days - key else days + key }.padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center) {
                                 Text(label, color = if (active) ScheduleRose else ScheduleMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)

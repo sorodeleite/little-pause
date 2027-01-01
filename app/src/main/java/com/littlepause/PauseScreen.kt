@@ -48,7 +48,7 @@ import org.json.JSONObject
 @Composable
 internal fun PauseScreen(
     prefs: android.content.SharedPreferences,
-    onOpenCalendar: () -> Unit
+    onOpenGoals: () -> Unit
 ) {
     val context = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
@@ -102,13 +102,13 @@ internal fun PauseScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
+        modifier = Modifier.fillMaxSize().gridPaper().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(top = 16.dp, bottom = 22.dp)
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("as pausas ♡", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Normal)
+                PixelText("as pausas ♡", color = Ink, size = 28)
                 Text("seu tempo, do seu jeito — mas combinado antes", color = Muted, fontSize = 11.sp)
             }
         }
@@ -127,7 +127,7 @@ internal fun PauseScreen(
                             color = Muted, fontSize = 11.sp
                         )
                     }
-                    Text(if (blocking) "✧" else "☁", color = Rose, fontSize = 22.sp)
+                    Text(if (blocking) "♡" else "☁", color = Rose, fontSize = 22.sp)
                 }
                 Button(
                     onClick = {
@@ -137,7 +137,7 @@ internal fun PauseScreen(
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (blocking) Sand else Rose,
-                        contentColor = if (blocking) Ink else androidx.compose.ui.graphics.Color.White
+                        contentColor = if (blocking) Ink else Paper
                     )
                 ) {
                     Text(if (blocking) "desligar por hoje" else "ligar a pausa", fontSize = 13.sp)
@@ -206,7 +206,7 @@ internal fun PauseScreen(
                         Button(
                             onClick = { KeepAlive.openBatterySettings(context); refresh += 1 },
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Rose, contentColor = androidx.compose.ui.graphics.Color.White),
+                            colors = ButtonDefaults.buttonColors(containerColor = Rose, contentColor = Paper),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                         ) { Text("liberar a bateria", fontSize = 12.sp) }
                     }
@@ -258,8 +258,8 @@ internal fun PauseScreen(
                         "• seus horários e limites ficam só no seu celular",
                     color = Muted, fontSize = 11.sp
                 )
-                TextButton(onClick = onOpenCalendar, contentPadding = PaddingValues(0.dp)) {
-                    Text("ver o calendário ✧", color = RoseDeep, fontSize = 11.sp)
+                TextButton(onClick = onOpenGoals, contentPadding = PaddingValues(0.dp)) {
+                    Text("ver as metas ✿", color = RoseDeep, fontSize = 11.sp)
                 }
             }
         }

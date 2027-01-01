@@ -4,17 +4,12 @@
     android:height="48dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- quadradinho de porcelana -->
+    <!-- fundo branquinho, igual à imagem que ela mandou -->
     <path
-        android:fillColor="#FFF9F7"
-        android:pathData="M22,0 L86,0 A22,22 0 0 1 108,22 L108,86 A22,22 0 0 1 86,108 L22,108 A22,22 0 0 1 0,86 L0,22 A22,22 0 0 1 22,0 Z" />
-    <!-- coraçãozinho -->
+        android:fillColor="#FFFFFF"
+        android:pathData="M0,0 L108,0 L108,108 L0,108 Z" />
+    <!-- coração rosa clarinho, grandão e simples -->
     <path
-        android:fillColor="#E8A7B9"
-        android:pathData="M54,89.05 C31.2,72.05 17.9,58.75 17.9,40.7 C17.9,26.81 27.59,18.85 39.18,18.85 C45.83,18.85 51.15,22.27 54,27.02 C56.85,22.27 62.17,18.85 68.82,18.85 C80.41,18.85 90.1,26.81 90.1,40.7 C90.1,58.75 76.8,72.05 54,89.05 Z" />
-    <!-- brilhinho -->
-    <path
-        android:fillColor="#FFF9F7"
-        android:fillAlpha="0.5"
-        android:pathData="M44,30.8 C46.87,30.8 49.2,33.13 49.2,36 C49.2,38.87 46.87,41.2 44,41.2 C41.13,41.2 38.8,38.87 38.8,36 C38.8,33.13 41.13,30.8 44,30.8 Z" />
+        android:fillColor="#F8C9DA"
+        android:pathData="M54,90 C30,71 14,57 14,38.5 C14,24.5 24.5,15 37,15 C45,15 51.5,19.5 54,25.5 C56.5,19.5 63,15 71,15 C83.5,15 94,24.5 94,38.5 C94,57 78,71 54,90 Z" />
 </vector>

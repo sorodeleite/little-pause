@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -42,7 +45,7 @@ import org.json.JSONArray
 @Composable
 internal fun HomeScreen(
     prefs: android.content.SharedPreferences,
-    onOpenCalendar: () -> Unit,
+    onOpenGoals: () -> Unit,
     onOpenPause: () -> Unit
 ) {
     val context = LocalContext.current
@@ -57,15 +60,15 @@ internal fun HomeScreen(
     ) { }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp)
+        modifier = Modifier.fillMaxSize().gridPaper().padding(horizontal = 16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("00.  ( sweetest pause )  ˚♡", color = Muted, fontSize = 11.sp)
-                Text("little pause", color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Normal)
+                Text("00.  ( a pausa mais fofa )  ˚♡", color = Muted, fontSize = 11.sp, fontFamily = PixelFont)
+                PixelText("little pause", color = Ink, size = 30)
             }
             Box(
                 modifier = Modifier.size(44.dp).background(Blush, CircleShape),
@@ -82,26 +85,41 @@ internal fun HomeScreen(
         ) {
             item {
                 SoftCard(container = Sand) {
-                    Text("um cantinho para respirar  ✧", color = Ink, fontSize = 15.sp)
+                    Text("um cantinho para respirar  ♡", color = Ink, fontSize = 15.sp)
                     Text(
                         "o little pause segura os apps que você escolheu, só nos horários que você escolheu. " +
                             "sem sermão, sem contagem regressiva na cara.",
                         color = Muted, fontSize = 11.sp
                     )
-                    Box(
-                        Modifier.fillMaxWidth().height(74.dp)
-                            .background(Paper, RoundedCornerShape(14.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("୨୧       ✧       ୨୧", color = Rose, fontSize = 20.sp)
-                            Text("slow down, you're doing fine", color = Muted, fontSize = 10.sp)
+                    Box(Modifier.fillMaxWidth().height(330.dp)
+                        .clip(RoundedCornerShape(22.dp))) {
+                        DollhouseRoom(Modifier.fillMaxSize())
+                        // HUD flutuante igual à referência: relógio pixel e cartãozinho
+                        Box(Modifier.align(Alignment.TopStart).padding(12.dp)
+                            .background(Paper.copy(alpha = 0.92f), RoundedCornerShape(14.dp))
+                            .border(1.4.dp, Rose.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                            .stitchedBorder(corner = 14.dp, inset = 4.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)) {
+                            Text(todayLabel(), color = RoseDeep, fontSize = 11.sp,
+                                fontFamily = PixelFont, fontWeight = FontWeight.Bold)
+                        }
+                        Box(Modifier.align(Alignment.BottomEnd).padding(12.dp)
+                            .background(Paper, RoundedCornerShape(14.dp))
+                            .border(1.4.dp, Rose.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                            .stitchedBorder(corner = 14.dp, inset = 4.dp)
+                            .clickable { onOpenGoals() }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Text("redecorar ♡", color = Ink, fontSize = 11.sp,
+                                fontFamily = PixelFont, fontWeight = FontWeight.Bold)
                         }
                     }
+                    Text("devagarinho, você tá indo bem ♡", color = RoseDeep, fontSize = 11.sp,
+                        fontFamily = PixelFont, modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Pill("♡ pausa", Modifier.weight(1f), active = blockingEnabled)
-                        Pill("☁ calendário", Modifier.weight(1f), onClick = onOpenCalendar)
-                        Pill("✧ horários", Modifier.weight(1f), onClick = onOpenPause)
+                        Pill("★ metas", Modifier.weight(1f), onClick = onOpenGoals)
+                        Pill("☁ horários", Modifier.weight(1f), onClick = onOpenPause)
                     }
                 }
             }

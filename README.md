@@ -26,7 +26,7 @@ jeito gentil. Então esse aqui é do meu jeitinho.
   <img src="docs/readme/tea-table.webp" alt="mesinha de chá" width="150">
 </p>
 
-<p align="center"><em>um pouco do clima: porcelana, chá da tarde</em></p>
+<p align="center"><em>um pouco do clima: casinha de boneca à noite, rosa e lavanda</em></p>
 
 ---
 
@@ -42,48 +42,36 @@ jeito gentil. Então esse aqui é do meu jeitinho.
 - **recadinhos** — lembretes com data e hora, para não esquecer o que importa.
 - **atualizações pelo próprio app** — como no *sleep my angel*: mostra a versão instalada e a nova, o
   que mudou em cada uma, baixa o APK com barra de progresso e instala por cima, sem desinstalar.
-- **um calendário inteiro** — no jeitinho do *Jorte Calendar*, morando aqui dentro: mês, semana e dia,
-  eventos com horário, feriados de Brasil, Japão e Rússia, tarefinhas coloridas, carinhas do iPhone,
-  foto do dia e adesivos.
+- **metinhas com recompensa** — você escreve suas metas e, quando bate uma, ganha um pacotinho
+  fechado com 5 photocards do ILLIT para abrir, virando um por um.
+- **um binder para colecionar** — os cards abertos moram numa coleção dentro do app, com os
+  repetidos contados e as fichinhas separadas por membro, álbum e origem.
 
-## o calendário
+## as metas e os photocards
 
-<p align="center">
-  <img src="docs/readme/calendar.webp" alt="o calendário com feriados, fitinhas de vários dias e adesivos" width="290">
-  &nbsp;&nbsp;
-  <img src="docs/readme/stickers.webp" alt="a caixinha de adesivos" width="290">
-</p>
+A aba do meio agora é das **metas**. A ideia é simples e um pouquinho viciante, do jeitinho certo:
+você escreve uma metinha (pequenininha também vale), e quando bate ela, o app te entrega um
+**pacotinho fechado**. Abrir o pacotinho vira 5 photocards do ILLIT, um por um, no céu índigo da
+casinha — e eles vão morar no seu **binder**, com os repetidos contados.
 
-O calendário é a parte mais bonita e a mais pessoal do app. Ele veio do **little place** — um caderninho
-que eu fiz para mim e minhas amigas — e agora veste o layout do **Jorte Calendar**, que é o jeito de
-calendário que eu mais gosto: os quadradinhos, as linhas dos eventos, a régua dos horários e os feriados.
+- **raridade de verdade** — cada card tem uma fichinha no catálogo: membro, álbum/era e origem.
+  A raridade nasce da origem, igual no mundo real: inclusão de álbum é **comum**;
+  weverse, gllit e merch são **especiais**; pob de loja é **raro**; lucky draw, fansign e evento
+  são **super raros**; e evento limitado e aniversário são **lendários** ✧.
+- **garantia suave** — todo pacotinho vem com pelo menos um card especial ou melhor, para nunca
+  ser só comum atrás de comum.
+- **as favoritas são mais difíceis** — a wonhee e a moka aparecem um pouquinho menos no sorteio,
+  então completar as duas no binder pede mais metinhas batidas.
+- **sem foto de ninguém** — por enquanto o card é desenhado no próprio app, com a cor e o motivo
+  de cada membro. O catálogo guarda só a fichinha (id, membro, álbum/era, origem), pronto para
+  crescer com a lista real curada e para receber foto da sua galeria um dia.
 
-- **mês, semana e dia** — as três telinhas no topo. No mês, cada dia mostra o número, o feriado em
-  vermelho e as tarefinhas e eventos como linhas com a bolinha da cor; o que não cabe vira “+N”.
-- **horários** — a semana e o dia têm a régua de 0h a 23h, com os eventos no lugar certinho, a linha
-  do agora e a faixa do dia todo no topo. Tocar num espaço vazio da régua já abre o evento naquela hora.
-- **eventos com hora** — “dia inteiro” ou o horário de começar e terminar, com a cor que você escolher.
-- **fitinhas de vários dias** — viagem, prova, aniversário: o evento vira uma faixa colorida que
-  atravessa a semana, do jeitinho do *little place*.
-- **feriados de vários países** — no 🎨 você marca **Brasil**, **Japão** e/ou **Rússia** (o Brasil já
-  vem marcado). Os feriados aparecem em vermelho no mês e com o nome no topo do dia; os do Japão
-  incluem os equinócios e os feriados substitutos.
-- **tarefinhas** — cada linha vira uma fitinha colorida no dia.
-- **carinhas do dia** — um emoji para marcar o clima daquele dia, no desenho do iPhone (ou do aparelho,
-  se você escolher no 🎨).
-- **foto do dia** — uma fotinha preenche o quadradinho do dia.
-- **a letra do Jorte** — o calendário usa a mesma letra do Jorte Calendar (Roboto Condensed,
-  guardada dentro do app); no 🎨 você pode trocar por outra ou carregar a **sua própria fonte**
-  (.ttf, .otf, .woff ou .woff2), que fica guardada e volta depois de fechar o app.
-- **meu calendário 🎨** — fundo (bolinhas, nuvens, xadrez, papel, a sua própria foto), estilo dos
-  quadradinhos, cor de cada detalhe, a letra do Jorte, a sua e mais sete, o numerinho do lado
-  (dia do ano, semana, data curtinha), os feriados e as carinhas.
-- **caixinha de adesivos 🎀** — 899 adesivos guardados no próprio APK, em categorias
-  (lacinhos, natureza, pelúcias, comidinhas, rendinhas…). Toca para colar, arrasta para o cantinho,
-  gira e aumenta nas bolinhas. Ele também aceita uma imagem da galeria.
+O calendário que morava aqui se aposentou: para os dias, o caminho agora é o *Jorte Calendar*
+sincronizado com o Google Calendar. O little pause ficou com o que ele faz de melhor — cuidar do
+seu tempo e comemorar suas metinhas.
 
-Tudo isso **funciona sem internet**: as fontes, os adesivos e a página do calendário vivem dentro do
-aplicativo. E os seus dias ficam só no seu celular.
+Tudo isso **funciona sem internet**: as metas, os pacotinhos e a coleção vivem dentro do
+aplicativo, só no seu celular.
 
 <p align="center">
   <img src="docs/readme/divider-piano.webp" alt="" width="600">
@@ -132,21 +120,16 @@ E, na tela **pausas**, um cartão para liberar a bateria — o tal do “não co
 
 - **Kotlin + Jetpack Compose** para a interface e para os cartões;
 - **UsageStatsManager** para descobrir o app em primeiro plano — sem acessibilidade, sem root;
-- **um WebView** com a página do calendário servida de dentro do APK (`app/src/main/assets/calendar`),
-  com fontes e adesivos guardados junto;
+- **metas e photocards** guardados em SharedPreferences com json, no mesmo cantinho dos horários;
+  o catálogo de cards é uma listinha de fichinhas em `Goals.kt`, fácil de expandir;
 - tudo em português, tudo offline, sem conta, sem anúncios e sem servidor.
 
 ```
 app/src/main/
   java/com/littlepause/
-    MainActivity.kt · HomeScreen.kt · CalendarScreen.kt · PauseScreen.kt
+    MainActivity.kt · HomeScreen.kt · GoalsScreen.kt · Goals.kt · PauseScreen.kt
     AppBlockingService.kt · KeepAlive.kt · BlockSchedules.kt · AppDailyLimitsCard.kt
-    Reminders.kt · DailyUsageReceiver.kt · AppUpdater.kt · UpdateSection.kt
-  assets/calendar/
-    index.html · planner.js · calendar.css · calendar-jorte.css
-    calendar-style.js · calendar-events.js · calendar-holidays.js
-    emoji/apple-emoji.css · emoji/apple-emoji.ttf
-    fonts/ · stickers/ · sticker-manifest.js
+    Reminders.kt · DailyUsageReceiver.kt · AppUpdater.kt · UpdateSection.kt · Ui.kt
 CHANGELOG.md
 ```
 
@@ -164,15 +147,14 @@ APK como artefato e não publica nada de novo.
 ## privacidade
 
 O little pause não tem conta, não manda nada para lugar nenhum e não tem anúncios. Os nomes dos apps,
-os horários, os limites, as tarefinhas e as fotinhas do calendário ficam guardados no seu aparelho.
+os horários, os limites, as metas e os photocards ficam guardados no seu aparelho.
 O único acesso à internet é para procurar uma versão nova no GitHub — de vez em quando sozinho (a cada
 12 horas) e sempre que você toca em “verificar de novo”.
 
 ## um lembrete
 
 Ferramenta de autocuidado não é prova de disciplina. Se um dia a pausa atrapalhar mais do que ajudar,
-desligue sem culpa, ajuste os horários e volte depois. A ideia é sempre essa: **slow down, you're doing
-fine.**
+desligue sem culpa, ajuste os horários e volte depois. A ideia é sempre essa: **devagarinho, você tá indo bem.**
 
 <p align="center">
   <img src="docs/readme/divider-chocolate.webp" alt="" width="600">

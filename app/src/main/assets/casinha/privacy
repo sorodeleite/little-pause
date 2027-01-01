@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>hoowa haus 개인정보 안내</title>
+<link rel="icon" href="icon-192.png">
+<style>
+body{margin:0;background:#ffe4f0;color:#4a2850;font:16px/1.7 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:break-word}
+main{max-width:40rem;margin:0 auto;padding:1.5rem 1.25rem 3rem;background:#fffdfb;min-height:100vh;box-sizing:border-box}
+h1{font-size:1.4rem;line-height:1.4;margin:0 0 .25rem}h2{font-size:1.05rem;margin:2rem 0 .5rem;color:#b02c70}
+p,ul{margin:.5rem 0}ul{padding-left:1.25rem}a{color:#b02c70}hr{border:0;border-top:2px dotted #f0b8d0;margin:3rem 0}
+</style></head><body><main>
+
+<h1>hoowa haus 개인정보 안내</h1>
+<p>2026년 12월 23일부터 적용</p>
+<p>hoowa haus(https://hoowahaus.pages.dev)는 회원 가입 절차가 없으며 이름이나 이메일을 수집하지 않습니다.</p>
+<p>방과 다이어리, 사진, 일정은 기기에 저장합니다. 일반 세이브에는 친구 방과 대화가 빠집니다. 개인 백업은 채팅방 열쇠와 대화가 든 암호화 파일입니다. 비밀번호나 이사 코드를 공유하지 마세요.</p>
+<p>일기와 표지를 복구할 수 있도록 이 기기에 이전 사본을 보관합니다. 지운 내용도 사본이 교체될 때까지 남을 수 있습니다. 설정의 '세이브'에서 모두 지우면 사본도 함께 삭제됩니다.</p>
+<h2>홈 화면으로 이사</h2>
+<p>아이폰에서 기록과 함께 홈 화면에 추가하는 버튼을 누르면 기기에서 기록을 암호화해 Cloudflare R2에 올립니다. 자동 이사를 위해 24시간 동안 임시 쿠키를 사용합니다. 앱은 이사 코드를 전용 경로의 쿠키에 분리해 일반 요청이나 이사 API로 보내지 않습니다. 복원 확인 후 임시 파일을 삭제하며 미완료 파일은 24시간 후 접근을 차단하고 주기적으로 삭제합니다. 사용량 제한을 위해 하루마다 달라지는 IP 식별자와 용량, 시각을 약 하루 동안 보관합니다. 원본은 그대로 남고 이후 기록은 동기화되지 않습니다.</p>
+<p>기기에 저장한 기록은 설정의 '세이브'에서 언제든 모두 삭제할 수 있습니다.</p>
+
+<h2>채팅과 공유</h2>
+<p>채팅 기록은 Cloudflare의 아시아 태평양 지역 서버에 보관합니다. 보내는 콘텐츠(글, 그림, 사진, 다이어리 페이지)와 채팅에 표시되는 정보(이름, 동물, 색, 한마디, 오늘 생일 여부)는 모두 보내기 전에 기기에서 암호화합니다.</p>
+<p>암호를 푸는 열쇠는 초대 링크 안에만 두고 서버로 보내지 않습니다. 다만 초대 링크가 있으면 누구나 방에 들어올 수 있으니 공유할 때 주의해 주시기 바랍니다.</p>
+<p>작성한 지 30일이 지난 채팅 메시지와 90일 동안 사용하지 않은 채팅방은 자동으로 삭제합니다. 설정에서 '모두 지우기'를 누르면 참여 중인 모든 채팅방에서 한꺼번에 나갑니다.</p>
+
+<h2>이용자 수 집계와 해킹, 디도스 방지</h2>
+<p>이용자 수를 집계하고 외부 해킹 시도와 디도스 공격을 막기 위해 서비스 접속 횟수를 기록합니다. 이때 쿠키나 외부 분석 도구는 쓰지 않으며, 불필요한 개인정보도 요구하지 않습니다.</p>
+
+<h2>구글 캘린더 연결</h2>
+<p>구글 캘린더를 연결하면 앱 캘린더에 적은 일정(제목, 날짜, 시간, 반복, 색, 알림 시간)을 hoowa haus 서버를 거치지 않고 기기에서 구글로 바로 보냅니다. 이 정보는 암호화되어 처리되며, 사용자와 연결된 구글 캘린더 외에는 열람할 수 없습니다.</p>
+<p>hoowa haus가 구글 API에서 받은 정보를 사용하고 전달하는 일은 <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API 서비스 사용자 데이터 정책</a>(제한적 사용 요건 포함)을 따릅니다.</p>
+<p><a href="https://myaccount.google.com/connections">구글 계정의 연결 관리</a> 또는 hoowa haus 내 캘린더 연결 창에서 '끊기'를 눌러 구글과의 연결을 완전히 끊을 수 있습니다.</p>
+
+<h2>변경과 문의</h2>
+<p>개인정보 처리와 관련해 중대한 변경 사항이 있을 때는 SNS와 서비스 내 공지로 미리 안내하고, 동의를 받은 뒤 적용합니다.</p>
+<p>문의는 <a href="mailto:hoowahaus@googlegroups.com">hoowahaus@googlegroups.com</a>으로 받습니다.</p>
+
+<hr>
+<div lang="en">
+<h1>hoowa haus Privacy Notice</h1>
+<p>Effective December 23, 2026</p>
+<p>hoowa haus (https://hoowahaus.pages.dev) has no sign-up process and does not collect your name or email address.</p>
+<p>Rooms, diaries, photos and events stay on your device by default. Ordinary saves exclude friend rooms and chat. Encrypted personal backups contain room keys and messages. Keep passwords and transfer codes private.</p>
+<p>For recovery, previous copies of pages and covers stay on this device. Deleted content may remain until a copy is replaced. Erasing all data in Save settings also clears these copies.</p>
+<h2>Home Screen transfer</h2>
+<p>If you choose to transfer, your device encrypts the records before uploading to Cloudflare R2. Automatic transfer uses temporary cookies for 24 hours. The app isolates the code in a path-scoped cookie excluded from ordinary requests and the transfer API. Temporary files are deleted after confirmed recovery or blocked after 24 hours and removed by scheduled cleanup. For abuse prevention a daily rotating IP identifier, size and timestamp are kept for about a day. The original remains separate. Later changes do not sync.</p>
+<p>You can delete all records saved on your device at any time under 'Save' in Settings.</p>
+
+<h2>Chat and Sharing</h2>
+<p>Only what you send in chat is temporarily stored on Cloudflare's Asia-Pacific servers so your friends can view it later. All content you send (text, drawings, photos, and diary pages) and the information shown in chat (name, animal, color, status message, and whether today is your birthday) are encrypted on your device before being sent.</p>
+<p>The decryption key stays only inside the invite link and is not sent to the server. However, anyone with the invite link can join the room, so please share it carefully.</p>
+<p>Chat messages older than 30 days and chat rooms inactive for 90 days are automatically deleted. Selecting 'Delete all' in Settings removes you from all your chat rooms at the same time.</p>
+
+<h2>User Counts, Hacking, and DDoS Protection</h2>
+<p>We record visit counts to track user numbers and protect the service from hacking attempts and DDoS attacks. We do not use cookies or third-party analytics tools, and we do not ask for unnecessary personal information.</p>
+
+<h2>Google Calendar Connection</h2>
+<p>When you connect Google Calendar, events you add in the app (title, date, time, repeat settings, color, and reminder time) are sent directly from your device to Google without passing through hoowa haus servers. This information is encrypted and cannot be viewed by anyone other than you and your connected Google Calendar.</p>
+<p>hoowa haus's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+<p>You can completely disconnect Google through your <a href="https://myaccount.google.com/connections">Google Account connections</a> page or by selecting 'Disconnect' in the calendar connection window inside hoowa haus.</p>
+
+<h2>Changes and Contact</h2>
+<p>If we make significant changes to how we handle personal information, we will notify you in advance on social media and inside the app, and ask for your consent before applying them.</p>
+<p>If you have any questions, contact us at <a href="mailto:hoowahaus@googlegroups.com">hoowahaus@googlegroups.com</a>.</p>
+</div>
+</main><!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "bc52ee8bc5a34101b01ae9a428c6d720"}'></script><!-- Cloudflare Pages Analytics --></body></html>
