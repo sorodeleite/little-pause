@@ -2,7 +2,7 @@
 
 # novidades do little pause
 
-## 0.8.1 — fotos de verdade e abertura de pacotinho
+## 0.8.2 — fotos de verdade e abertura de pacotinho
 
 - **caixinha da casinha no lugar** — o balãozinho de diálogo subiu e agora cabe inteiro acima das abas, com os botões à vista
 - **fotos das meninas** — os pacotinhos agora têm photocards de verdade do ILLIT, 120 fichinhas dos três álbuns, e o binder mostra as fotos
