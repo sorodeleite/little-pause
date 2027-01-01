@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -42,7 +43,7 @@ import org.json.JSONArray
 @Composable
 internal fun HomeScreen(
     prefs: android.content.SharedPreferences,
-    onOpenCalendar: () -> Unit,
+    onOpenGoals: () -> Unit,
     onOpenPause: () -> Unit
 ) {
     val context = LocalContext.current
@@ -64,7 +65,7 @@ internal fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("00.  ( sweetest pause )  ˚♡", color = Muted, fontSize = 11.sp)
+                Text("00.  ( a pausa mais fofa )  ˚♡", color = Muted, fontSize = 11.sp)
                 Text("little pause", color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Normal)
             }
             Box(
@@ -90,17 +91,17 @@ internal fun HomeScreen(
                     )
                     Box(
                         Modifier.fillMaxWidth().height(74.dp)
-                            .background(Paper, RoundedCornerShape(14.dp)),
+                            .clip(RoundedCornerShape(14.dp)).indigoHearts(),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("୨୧       ✧       ୨୧", color = Rose, fontSize = 20.sp)
-                            Text("slow down, you're doing fine", color = Muted, fontSize = 10.sp)
+                            Text("devagarinho, você tá indo bem ♡", color = Blush, fontSize = 10.sp)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Pill("♡ pausa", Modifier.weight(1f), active = blockingEnabled)
-                        Pill("☁ calendário", Modifier.weight(1f), onClick = onOpenCalendar)
+                        Pill("✿ metas", Modifier.weight(1f), onClick = onOpenGoals)
                         Pill("✧ horários", Modifier.weight(1f), onClick = onOpenPause)
                     }
                 }

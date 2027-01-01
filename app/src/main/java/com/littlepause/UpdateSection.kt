@@ -135,7 +135,7 @@ private fun UpdateDialog(onClose: () -> Unit) {
                     }
                 }
                 Text(
-                    "atualiza por cima da versão atual, sem desinstalar e sem perder o calendário, as tarefinhas ou os adesivos.",
+                    "atualiza por cima da versão atual, sem desinstalar e sem perder os horários, as metas ou os photocards.",
                     color = Muted, fontSize = 11.sp
                 )
 

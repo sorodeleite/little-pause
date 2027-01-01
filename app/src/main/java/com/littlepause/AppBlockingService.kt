@@ -303,7 +303,7 @@ class AppBlockingService : Service() {
         }
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(AndroidColor.rgb(255, 253, 252))
+            setBackgroundColor(AndroidColor.rgb(255, 253, 246))
             isClickable = true
             isFocusable = true
         }
@@ -493,8 +493,8 @@ class AppBlockingService : Service() {
     }
 
     private fun roundedWithStroke(radius: Int): GradientDrawable = GradientDrawable().apply {
-        setColor(AndroidColor.rgb(255, 253, 252))
-        setStroke(dp(1), AndroidColor.rgb(233, 220, 214))
+        setColor(AndroidColor.rgb(255, 253, 246))
+        setStroke(dp(1), AndroidColor.rgb(243, 198, 216))
         cornerRadius = dp(radius).toFloat()
     }
 
@@ -552,9 +552,9 @@ class AppBlockingService : Service() {
         private const val ESCAPE_WINDOW_MS = 60_000L
         const val ACTION_STOP = "com.littlepause.STOP_BLOCKING"
 
-        private val ROSE = AndroidColor.rgb(193, 126, 147)
-        private val ROSE_DEEP = AndroidColor.rgb(156, 95, 115)
-        private val INK = AndroidColor.rgb(70, 53, 41)
-        private val MUTED = AndroidColor.rgb(125, 107, 94)
+        private val ROSE = AndroidColor.rgb(242, 124, 167)
+        private val ROSE_DEEP = AndroidColor.rgb(233, 79, 138)
+        private val INK = AndroidColor.rgb(74, 43, 79)
+        private val MUTED = AndroidColor.rgb(138, 107, 132)
     }
 }

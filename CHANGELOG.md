@@ -2,6 +2,20 @@
 
 # novidades do little pause
 
+## em breve — metas, photocards e casinha nova
+
+- **adeus, calendário** — a aba do calendário se aposentou (para os dias, o caminho agora é o
+  *Jorte* sincronizado com o Google Calendar) e o app ficou bem mais leve sem ele
+- **metinhas com recompensa** — na aba nova de **metas**, bater uma meta rende um pacotinho
+  fechado com 5 photocards do ILLIT para abrir, virando um por um
+- **binder** — os cards abertos moram numa coleção dentro do app, com repetidos contados e
+  fichinhas por membro, álbum/era e origem; a raridade nasce da origem (inclusão de álbum é
+  comum, pob de loja é raro, lucky draw e fansign são super raros, evento limitado é lendário ✧)
+  e todo pacotinho garante pelo menos um especial ou melhor
+- **casinha nova** — o visual inteiro mudou: céu índigo com coraçõezinhos, cartões creme com
+  costurinha tracejada, botões almofadinha, xadrez rosa e texto ameixa. a pausa, os horários e
+  os limites continuam funcionando do mesmo jeitinho de sempre
+
 ## 0.7.6 — 2026-12-02 · bloqueio reconhece o app que já estava aberto
 
 - **bloqueio ao reativar** — o serviço recupera o estado do aplicativo em primeiro plano antes de começar a vigiar; assim, não precisa esperar você sair e abrir o app bloqueado novamente

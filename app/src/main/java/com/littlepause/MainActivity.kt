@@ -59,7 +59,7 @@ private fun LittlePauseTheme(content: @Composable () -> Unit) {
         colorScheme = lightColorScheme(
             primary = Rose,
             onPrimary = Color.White,
-            secondary = Ink,
+            secondary = MintDeep,
             onSecondary = Color.White,
             background = Cream,
             onBackground = Ink,
@@ -79,7 +79,7 @@ private fun LittlePauseTheme(content: @Composable () -> Unit) {
 
 internal enum class PauseTab(val label: String, val mark: String) {
     Hoje("hoje", "♡"),
-    Calendario("calendário", "✧"),
+    Metas("metas", "✿"),
     Pausas("pausas", "☁")
 }
 
@@ -105,15 +105,15 @@ private fun LittlePauseApp() {
             when (tab) {
                 PauseTab.Hoje -> HomeScreen(
                     prefs = prefs,
-                    onOpenCalendar = { tab = PauseTab.Calendario },
+                    onOpenGoals = { tab = PauseTab.Metas },
                     onOpenPause = { tab = PauseTab.Pausas }
                 )
 
-                PauseTab.Calendario -> CalendarScreen(onLeave = { tab = PauseTab.Hoje })
+                PauseTab.Metas -> GoalsScreen(prefs = prefs)
 
                 PauseTab.Pausas -> PauseScreen(
                     prefs = prefs,
-                    onOpenCalendar = { tab = PauseTab.Calendario }
+                    onOpenGoals = { tab = PauseTab.Metas }
                 )
             }
         }
@@ -122,7 +122,7 @@ private fun LittlePauseApp() {
 
 @Composable
 private fun PauseBottomBar(selected: PauseTab, onSelect: (PauseTab) -> Unit) {
-    Column(Modifier.background(Paper)) {
+    Column(Modifier.gingham()) {
         HorizontalDivider(color = Line, thickness = 0.8.dp)
         Row(
             modifier = Modifier
@@ -136,16 +136,16 @@ private fun PauseBottomBar(selected: PauseTab, onSelect: (PauseTab) -> Unit) {
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .background(if (active) Blush else Color.Transparent, RoundedCornerShape(16.dp))
+                        .background(if (active) Rose else Color.Transparent, RoundedCornerShape(16.dp))
                         .clickable { onSelect(item) }
                         .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
-                    Text(item.mark, color = if (active) RoseDeep else Muted, fontSize = 14.sp)
+                    Text(item.mark, color = if (active) Paper else RoseDeep, fontSize = 14.sp)
                     Text(
                         item.label,
-                        color = if (active) RoseDeep else Muted,
+                        color = if (active) Paper else Muted,
                         fontSize = 10.sp,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
                     )
