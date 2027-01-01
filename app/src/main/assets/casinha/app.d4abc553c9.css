@@ -337,3 +337,8 @@ button,input,textarea{font:inherit;color:inherit;border:0;background:none;paddin
 #tcs{gap:1.3rem .7rem}
 .tsl{gap:.55rem;white-space:normal;min-width:0}
 .tsl span{font-size:.8em;line-height:1.45;max-width:100%;overflow-wrap:break-word;text-wrap:balance}
+
+/* escala maior da casinha: as janelinhas (guia e amigas) ficam centradas
+   e nunca vazam pela direita, mesmo com a unidade base maior. teto em vw,
+   que o WebView acompanha direitinho (o problema era só o dvh). */
+#tc>.wn,#out>.wn{justify-self:center;margin-left:auto;margin-right:auto;max-width:calc(100vw - 1.6rem)}
