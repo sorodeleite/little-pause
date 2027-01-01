@@ -166,20 +166,21 @@ class AppBlockingService : Service() {
             effectivePackage != null && effectivePackage in legacyApps
         val dailyLimitReached = effectivePackage != null && effectivePackage != packageName &&
             isDailyLimitReached(prefs, effectivePackage)
-        // rotina de hoje que passou do horário sem concluir bloqueia os
-        // apps escolhidos dela até concluir (Goals.kt). o little pause
-        // nunca entra: effectivePackage == packageName não bloqueia
-        val overdueRoutines = if (effectivePackage != null && effectivePackage != packageName) {
-            runCatching { overdueRoutinesForPackage(prefs, effectivePackage, now) }
+        // rotina de hoje dentro da janela com timer, ou que passou do
+        // horário sem concluir, bloqueia os apps escolhidos dela até
+        // concluir (Goals.kt). o little pause nunca entra:
+        // effectivePackage == packageName não bloqueia
+        val blockingRoutines = if (effectivePackage != null && effectivePackage != packageName) {
+            runCatching { blockingRoutinesForPackage(prefs, effectivePackage, now) }
                 .getOrDefault(emptyList())
         } else emptyList()
         val shouldBlock = now >= temporarilyAllowedUntil && effectivePackage != null &&
             effectivePackage != packageName &&
-            (dailyLimitReached || overdueRoutines.isNotEmpty() ||
+            (dailyLimitReached || blockingRoutines.isNotEmpty() ||
                 (if (hasNewSchedules) scheduledForThisApp else legacyShouldBlock))
 
         if (shouldBlock && effectivePackage != null) {
-            showPauseScreen(effectivePackage, dailyLimitReached, overdueRoutines)
+            showPauseScreen(effectivePackage, dailyLimitReached, blockingRoutines)
         } else {
             hidePauseScreen()
         }
@@ -310,18 +311,18 @@ class AppBlockingService : Service() {
     private fun showPauseScreen(
         blockedPackage: String,
         dailyLimitReached: Boolean,
-        overdueRoutines: List<RoutineGoal> = emptyList()
+        blockingRoutines: List<RoutineBlock> = emptyList()
     ) {
         if (!android.provider.Settings.canDrawOverlays(this)) return
         val label = appLabel(blockedPackage)
-        val routineKey = overdueRoutines.joinToString(",") { it.id.toString() }
+        val routineKey = blockingRoutines.joinToString(",") { "${it.routine.id}:${it.phase}" }
         if (overlay != null) {
             if (overlayPackage != blockedPackage || overlayRoutineKey != routineKey) {
                 // mudou o app ou o motivo (rotina atrasou/concluiu com a
                 // telinha aberta): remonta pra mostrar os botões certos
                 hidePauseScreen()
             } else {
-                overlayLabel?.text = messageFor(label, dailyLimitReached, overdueRoutines)
+                overlayLabel?.text = messageFor(label, dailyLimitReached, blockingRoutines)
                 return
             }
         }
@@ -337,11 +338,11 @@ class AppBlockingService : Service() {
             setPadding(dp(34), dp(28), dp(34), dp(28))
         }
 
-        column.addView(text("୨୧", 20f, ROSE, center = true))
+        column.addView(text("☁", 20f, ROSE, center = true))
         column.addView(text("uma pausinha antes de continuar", 25f, INK, center = true, top = 10))
         column.addView(
             text(
-                messageFor(label, dailyLimitReached, overdueRoutines),
+                messageFor(label, dailyLimitReached, blockingRoutines),
                 13f, MUTED, center = true, top = 10
             ).also { overlayLabel = it }
         )
@@ -351,15 +352,15 @@ class AppBlockingService : Service() {
                 .also { overlayTimer = it }
         )
 
-        if (overdueRoutines.isNotEmpty()) {
+        if (blockingRoutines.isNotEmpty()) {
             // concluir daqui mesmo, sem esperar a respiração: é o caminho
             // de saída da rotina atrasada, sempre acessível. conclui as
             // rotinas que estão bloqueando esse app e a telinha some
             // (se outro motivo ainda bloquear, ela volta com ele)
             val complete = actionButton("já fiz 𖹭 marcar concluído", filled = true) {
                 val prefs = getSharedPreferences(KeepAlive.PREFS, MODE_PRIVATE)
-                overdueRoutines.forEach { routine ->
-                    runCatching { completeRoutineToday(prefs, routine.id) }
+                blockingRoutines.forEach { block ->
+                    runCatching { completeRoutineToday(prefs, block.routine.id) }
                 }
                 hidePauseScreen()
             }
@@ -376,25 +377,31 @@ class AppBlockingService : Service() {
 
         val primary = actionButton(
             "voltar para o meu dia",
-            filled = overdueRoutines.isEmpty()
+            filled = blockingRoutines.isEmpty()
         ) {
             hidePauseScreen()
             val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { startActivity(home) }
         }.also { overlayPrimary = it }
-        column.addView(primary, buttonParams(top = if (overdueRoutines.isEmpty()) 18 else 8))
+        column.addView(primary, buttonParams(top = if (blockingRoutines.isEmpty()) 18 else 8))
 
-        val escape = actionButton("continuar por 1 minutinho", filled = false) {
-            registerEscape()
-            temporarilyAllowedUntil = System.currentTimeMillis() + ESCAPE_WINDOW_MS
-            hidePauseScreen()
-        }.also { overlayEscape = it }
-        column.addView(escape, buttonParams(top = 8))
+        // dentro da janela do timer não tem "1 minutinho": a ideia é
+        // ficar longe do celular até concluir (o concluir, o voltar
+        // pra tela inicial e o abrir o little pause continuam aqui)
+        val inWindow = blockingRoutines.any { it.phase == RoutinePhase.Window }
+        if (!inWindow) {
+            val escape = actionButton("continuar por 1 minutinho", filled = false) {
+                registerEscape()
+                temporarilyAllowedUntil = System.currentTimeMillis() + ESCAPE_WINDOW_MS
+                hidePauseScreen()
+            }.also { overlayEscape = it }
+            column.addView(escape, buttonParams(top = 8))
 
-        column.addView(
-            text("se continuar, essa pausa volta em 1 minuto 𖹭", 10f, MUTED, center = true, top = 14)
-        )
+            column.addView(
+                text("se continuar, essa pausa volta em 1 minuto 𖹭", 10f, MUTED, center = true, top = 14)
+            )
+        }
 
         root.addView(
             column,
@@ -439,11 +446,18 @@ class AppBlockingService : Service() {
     private fun messageFor(
         label: String,
         dailyLimitReached: Boolean,
-        overdueRoutines: List<RoutineGoal> = emptyList()
+        blockingRoutines: List<RoutineBlock> = emptyList()
     ): String = when {
-        overdueRoutines.isNotEmpty() -> {
-            val routines = overdueRoutines.joinToString(" · ") {
-                "«${it.title}» (era até às ${it.deadline})"
+        blockingRoutines.isNotEmpty() -> {
+            val now = System.currentTimeMillis()
+            val routines = blockingRoutines.joinToString(" · ") { block ->
+                if (block.phase == RoutinePhase.Window) {
+                    "«${block.routine.title}» no timer até às " +
+                        "${block.routine.deadline} · faltam " +
+                        formatCountdown(block.windowEndsAt - now)
+                } else {
+                    "«${block.routine.title}» (era até às ${block.routine.deadline})"
+                }
             }
             "antes do «$label», sua rotininha de hoje: $routines. " +
                 "conclui aqui ou no little pause e ele volta 𖹭"

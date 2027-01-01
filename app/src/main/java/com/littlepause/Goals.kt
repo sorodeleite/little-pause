@@ -55,13 +55,53 @@ internal fun parseGoalDifficulty(raw: String?): GoalDifficulty? =
         else -> null
     }
 
+/** uma etapinha da meta: "cômoda", depois "estante"... */
+internal data class GoalStep(
+    val title: String,
+    val done: Boolean = false
+)
+
 internal data class LittleGoal(
     val id: Long,
     val title: String,
     val done: Boolean = false,
     val doneAt: Long = 0L,
-    val difficulty: GoalDifficulty = GoalDifficulty.Media
+    val difficulty: GoalDifficulty = GoalDifficulty.Media,
+    /** checklist de etapinhas, na ordem dela; vazio = meta simples. */
+    val steps: List<GoalStep> = emptyList()
 )
+
+/**
+ * a recompensa escala com as etapinhas, regra clarinha pra ela:
+ * - até 2 etapinhas: 1 pacotinho da dificuldade da meta
+ * - 3 ou 4 etapinhas: o pacotinho sobe um nível
+ *   (fácil vira média, média vira difícil, difícil continua)
+ * - 5 a 7 etapinhas: sobe um nível + 1 pacotinho simplesinho extra
+ * - 8 ou mais: 2 pacotinhos caprichados
+ */
+internal fun stepReward(
+    difficulty: GoalDifficulty,
+    stepCount: Int
+): List<GoalDifficulty> {
+    val upgraded = when (difficulty) {
+        GoalDifficulty.Facil -> GoalDifficulty.Media
+        GoalDifficulty.Media, GoalDifficulty.Dificil -> GoalDifficulty.Dificil
+    }
+    return when {
+        stepCount <= 2 -> listOf(difficulty)
+        stepCount <= 4 -> listOf(upgraded)
+        stepCount <= 7 -> listOf(upgraded, GoalDifficulty.Facil)
+        else -> listOf(GoalDifficulty.Dificil, GoalDifficulty.Dificil)
+    }
+}
+
+/** "1 pacotinho caprichado + 1 pacotinho simplesinho" pra mostrar na tela. */
+internal fun stepRewardLabel(difficulty: GoalDifficulty, stepCount: Int): String =
+    stepReward(difficulty, stepCount)
+        .groupingBy { it }.eachCount().entries
+        .joinToString(" + ") { (level, count) ->
+            "$count " + if (count == 1) level.packLabel else level.packLabelPlural
+        }
 
 private const val GOALS_KEY = "little_goals_json"
 private const val PACKS_KEY = "photocard_packs_pending"
@@ -75,11 +115,19 @@ internal fun loadGoals(prefs: SharedPreferences): List<LittleGoal> {
         val item = json.optJSONObject(index) ?: return@mapNotNull null
         val title = item.optString("title").trim()
         if (title.isEmpty()) return@mapNotNull null
+        val stepArray = item.optJSONArray("steps") ?: JSONArray()
         LittleGoal(
             id = item.optLong("id"),
             title = title,
             done = item.optBoolean("done", false),
             doneAt = item.optLong("doneAt", 0L),
+            steps = (0 until stepArray.length()).mapNotNull { stepIndex ->
+                val step = stepArray.optJSONObject(stepIndex)
+                    ?: return@mapNotNull null
+                val stepTitle = step.optString("title").trim()
+                if (stepTitle.isEmpty()) null
+                else GoalStep(stepTitle, step.optBoolean("done", false))
+            },
             // metinha de antes da dificuldade nasce média, sem drama
             difficulty = parseGoalDifficulty(item.optString("difficulty"))
                 ?: GoalDifficulty.Media
@@ -90,6 +138,12 @@ internal fun loadGoals(prefs: SharedPreferences): List<LittleGoal> {
 internal fun saveGoals(prefs: SharedPreferences, goals: List<LittleGoal>) {
     val json = JSONArray()
     goals.forEach { goal ->
+        val stepArray = JSONArray()
+        goal.steps.forEach { step ->
+            stepArray.put(
+                JSONObject().put("title", step.title).put("done", step.done)
+            )
+        }
         json.put(
             JSONObject()
                 .put("id", goal.id)
@@ -97,6 +151,7 @@ internal fun saveGoals(prefs: SharedPreferences, goals: List<LittleGoal>) {
                 .put("done", goal.done)
                 .put("doneAt", goal.doneAt)
                 .put("difficulty", goal.difficulty.id)
+                .put("steps", stepArray)
         )
     }
     prefs.edit().putString(GOALS_KEY, json.toString()).apply()
@@ -120,7 +175,8 @@ internal fun addGoal(
     title: String,
     dedupeOpen: Boolean = false,
     difficulty: GoalDifficulty = GoalDifficulty.Media,
-    difficultySpecified: Boolean = false
+    difficultySpecified: Boolean = false,
+    steps: List<String> = emptyList()
 ): Pair<List<LittleGoal>, Boolean> {
     val clean = title.trim()
     val goals = loadGoals(prefs)
@@ -139,7 +195,11 @@ internal fun addGoal(
         return goals to false
     }
     val nextId = maxOf(System.currentTimeMillis(), (goals.maxOfOrNull { it.id } ?: 0L) + 1)
-    val updated = goals + LittleGoal(id = nextId, title = clean, difficulty = difficulty)
+    val updated = goals + LittleGoal(
+        id = nextId, title = clean, difficulty = difficulty,
+        steps = steps.map { it.trim() }.filter { it.isNotEmpty() }
+            .map { GoalStep(it) }
+    )
     saveGoals(prefs, updated)
     return updated to true
 }
@@ -159,8 +219,11 @@ internal fun completeGoal(
         } else it
     }
     saveGoals(prefs, updated)
-    // o pacotinho guarda a qualidade da meta que rendeu ele
-    enqueuePendingPack(prefs, difficulty)
+    // o pacotinho guarda a qualidade da meta que rendeu ele; meta
+    // com etapinhas rende mais, pela regra do stepReward
+    stepReward(difficulty, target.steps.size).forEach { level ->
+        enqueuePendingPack(prefs, level)
+    }
     return updated to true
 }
 
@@ -644,7 +707,12 @@ internal fun saveCollection(prefs: SharedPreferences, collection: Map<String, In
  * (o X/Twitter por padrão, editável) ficam bloqueados pela
  * telinha da pausa até ela concluir — só naquele dia: à
  * meia-noite o dia que passou expira sem cobrança e a rotina
- * nasce de novo no próximo dia marcado. rotina criada depois do
+ * nasce de novo no próximo dia marcado. rotina com janela
+ * (ex.: estudar chinês das 08:00 às 09:00) pode bloquear os
+ * apps durante a janela inteira, com timer mostrando quanto
+ * falta, até ela concluir — e, se a janela acabar sem
+ * concluir, o bloqueio de atrasada continua valendo. rotina
+ * criada depois do
  * horário limite de hoje só começa a bloquear amanhã, pra não
  * travar ela no ato de criar. sem app escolhido, a rotina não
  * bloqueia nada, só rende pacotinho. o bloqueio em si mora no
@@ -667,8 +735,12 @@ internal data class RoutineGoal(
     val title: String,
     /** dias da semana, 1 = segunda ... 7 = domingo, igual aos horários. */
     val days: Set<Int>,
-    /** horário limite do dia, "HH:mm". */
+    /** horário limite do dia, "HH:mm" (o fim da janela, se houver). */
     val deadline: String,
+    /** começo da janela de estudo, "HH:mm", ou vazio sem janela. */
+    val startTime: String = "",
+    /** bloquear os apps durante a janela inteira, com timer. */
+    val blockDuringWindow: Boolean = false,
     val difficulty: GoalDifficulty = GoalDifficulty.Media,
     val blockPackages: Set<String> = DEFAULT_ROUTINE_BLOCK_PACKAGES,
     val enabled: Boolean = true,
@@ -697,6 +769,8 @@ internal fun loadRoutines(prefs: SharedPreferences): List<RoutineGoal> {
             title = title,
             days = days,
             deadline = deadline,
+            startTime = item.optString("startTime").trim(),
+            blockDuringWindow = item.optBoolean("blockDuringWindow", false),
             difficulty = parseGoalDifficulty(item.optString("difficulty"))
                 ?: GoalDifficulty.Media,
             blockPackages = (0 until packageArray.length())
@@ -722,6 +796,8 @@ internal fun saveRoutines(prefs: SharedPreferences, routines: List<RoutineGoal>)
                 .put("title", routine.title)
                 .put("days", dayArray)
                 .put("deadline", routine.deadline)
+                .put("startTime", routine.startTime)
+                .put("blockDuringWindow", routine.blockDuringWindow)
                 .put("difficulty", routine.difficulty.id)
                 .put("packages", packageArray)
                 .put("enabled", routine.enabled)
@@ -737,14 +813,19 @@ internal fun addRoutine(
     title: String,
     days: Set<Int>,
     deadline: String,
+    startTime: String = "",
+    blockDuringWindow: Boolean = false,
     difficulty: GoalDifficulty = GoalDifficulty.Media,
     blockPackages: Set<String> = DEFAULT_ROUTINE_BLOCK_PACKAGES,
     nowMillis: Long = System.currentTimeMillis()
 ): RoutineGoal? {
     val clean = title.trim()
     val cleanDays = days.filter { it in 1..7 }.toSet()
-    if (clean.isEmpty() || cleanDays.isEmpty() ||
-        routineDeadlineMinute(deadline.trim()) == null
+    val cleanStart = startTime.trim()
+    val startMinute = routineDeadlineMinute(cleanStart)
+    val deadlineMinute = routineDeadlineMinute(deadline.trim())
+    if (clean.isEmpty() || cleanDays.isEmpty() || deadlineMinute == null ||
+        (blockDuringWindow && (startMinute == null || startMinute >= deadlineMinute))
     ) return null
     val routines = loadRoutines(prefs)
     val nextId = maxOf(nowMillis, (routines.maxOfOrNull { it.id } ?: 0L) + 1)
@@ -753,6 +834,8 @@ internal fun addRoutine(
         title = clean,
         days = cleanDays,
         deadline = deadline.trim(),
+        startTime = cleanStart,
+        blockDuringWindow = blockDuringWindow,
         difficulty = difficulty,
         blockPackages = blockPackages.filter { it.isNotBlank() }.toSet(),
         createdAt = nowMillis
@@ -879,6 +962,86 @@ internal fun overdueRoutinesForPackage(
     nowMillis: Long = System.currentTimeMillis()
 ): List<RoutineGoal> =
     overdueRoutines(prefs, nowMillis).filter { appPackage in it.blockPackages }
+
+/** a janela da rotina é válida? começo antes do fim, os dois "HH:mm". */
+internal fun routineWindowValid(startTime: String, deadline: String): Boolean {
+    val start = routineDeadlineMinute(startTime.trim()) ?: return false
+    val end = routineDeadlineMinute(deadline.trim()) ?: return false
+    return start < end
+}
+
+/** o instante em que a janela da rotina começa num dia. */
+internal fun routineStartMillis(
+    routine: RoutineGoal,
+    date: java.time.LocalDate,
+    zone: java.time.ZoneId = java.time.ZoneId.systemDefault()
+): Long {
+    val minute = routineDeadlineMinute(routine.startTime) ?: 0
+    return date.atTime(minute / 60, minute % 60)
+        .atZone(zone).toInstant().toEpochMilli()
+}
+
+/** em que pé a rotina tá bloqueando: dentro da janela ou atrasada. */
+internal enum class RoutinePhase { Window, Overdue }
+
+internal data class RoutineBlock(
+    val routine: RoutineGoal,
+    val phase: RoutinePhase,
+    /** quando a janela termina (o horário limite de hoje). */
+    val windowEndsAt: Long
+)
+
+/**
+ * as rotinas de hoje bloqueando agora: dentro da janela com timer
+ * (começo <= agora < fim, sem concluir) ou atrasadas (passou do
+ * horário sem concluir). concluir destrava na hora, nos dois casos.
+ */
+internal fun blockingRoutines(
+    prefs: SharedPreferences,
+    nowMillis: Long = System.currentTimeMillis()
+): List<RoutineBlock> {
+    val zone = java.time.ZoneId.systemDefault()
+    val today = java.time.Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+    val done = loadRoutineDone(prefs)
+    return loadRoutines(prefs).mapNotNull { routine ->
+        if (!routine.enabled) return@mapNotNull null
+        if (today.dayOfWeek.value !in routine.days) return@mapNotNull null
+        if (routineDoneKey(routine.id, today) in done) return@mapNotNull null
+        val deadline = routineDeadlineMillis(routine, today, zone)
+        // criada depois do horário de hoje: começa a valer amanhã
+        if (routine.createdAt > deadline) return@mapNotNull null
+        when {
+            nowMillis >= deadline ->
+                RoutineBlock(routine, RoutinePhase.Overdue, deadline)
+            routine.blockDuringWindow &&
+                routineWindowValid(routine.startTime, routine.deadline) &&
+                nowMillis >= routineStartMillis(routine, today, zone) ->
+                RoutineBlock(routine, RoutinePhase.Window, deadline)
+            else -> null
+        }
+    }
+}
+
+/** as rotinas bloqueando esse app agora, na janela ou atrasadas. */
+internal fun blockingRoutinesForPackage(
+    prefs: SharedPreferences,
+    appPackage: String,
+    nowMillis: Long = System.currentTimeMillis()
+): List<RoutineBlock> =
+    blockingRoutines(prefs, nowMillis).filter { appPackage in it.routine.blockPackages }
+
+/** "42:10" ou "1:02:03" pro timer da janela. */
+internal fun formatCountdown(remainingMillis: Long): String {
+    val totalSeconds = (remainingMillis.coerceAtLeast(0L) + 999L) / 1000L
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) {
+        "%d:%02d:%02d".format(hours, minutes, seconds)
+    } else {
+        "%d:%02d".format(minutes, seconds)
+    }
+}
 
 /*
  * a sequência de dias 𖹭

@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -868,6 +869,12 @@ internal fun PackOpening(
     var busy by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
 
+    // pré-carrega frente e verso de todas: na hora de mostrar
+    // nenhuma carta entra em branco nem troca de foto no meio
+    cards.forEach { card ->
+        rememberPhotocardPhoto(card.entry)
+        rememberPhotocardBack(card.entry)
+    }
     val current = cards.getOrNull(index)
     val isRare = current != null && current.rarity.ordinal >= PhotocardRarity.Raro.ordinal
 
@@ -1007,7 +1014,8 @@ internal fun PackOpening(
         // a festa entra quando a frente aparece (meio do giro),
         // não só depois que ele termina de assentar
         scope.launch {
-            delay(330)
+            delay(300)
+            revealed = true
             burstTick += 1
             if (isRare) {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1048,6 +1056,7 @@ internal fun PackOpening(
             1f,
             tween(380, easing = CubicBezierEasing(0.5f, 0f, 0.8f, 0.4f))
         )
+        stackIn.snapTo(0f)
         index += 1
         revealed = false
         cardSpin = 0f
@@ -1063,7 +1072,6 @@ internal fun PackOpening(
             // a próxima já entra subindo, sem esperar a entrada
             // acabar pra ela poder tocar de novo
             scope.launch {
-                stackIn.snapTo(0f)
                 stackIn.animateTo(
                     1f,
                     spring(dampingRatio = 0.7f, stiffness = 300f)
@@ -1093,14 +1101,14 @@ internal fun PackOpening(
         }
     }
 
-    var tapAction by remember { mutableStateOf<suspend () -> Unit>({}) }
-    LaunchedEffect(tapAction) { tapAction() }
     fun performTap() {
         if (busy) return
+        // busy já aqui, no toque: dois toques rápidos não
+        // disparam a mesma carta duas vezes
         when {
-            phase == 0 -> tapAction = { openPack() }
-            phase == 3 && !revealed -> { revealed = true; tapAction = { revealCard() } }
-            phase == 3 && revealed -> tapAction = { nextCard() }
+            phase == 0 -> { busy = true; scope.launch { openPack() } }
+            phase == 3 && !revealed -> { busy = true; scope.launch { revealCard() } }
+            phase == 3 && revealed -> { busy = true; scope.launch { nextCard() } }
         }
     }
 
@@ -1303,6 +1311,7 @@ internal fun PackOpening(
                             val cardScale = cardPop *
                                 (1f - fly.value * 0.62f) *
                                 (0.88f + 0.12f * stackEased)
+                            key(index) {
                             Box(
                                 Modifier.width(235.dp)
                                     .offset {
@@ -1405,6 +1414,7 @@ internal fun PackOpening(
                                     modifier = Modifier.matchParentSize()
                                 )
                             }
+                            }
                             if (revealed && isRare && cardShowingFront &&
                                 bannerPop.value > 0.01f
                             ) {
@@ -1438,7 +1448,7 @@ internal fun PackOpening(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("୨୧", color = RoseDeep, fontSize = 44.sp)
+                            Text("✧", color = RoseDeep, fontSize = 44.sp)
                             if (best != null) {
                                 Text(
                                     "o mais raro do pacotinho:\n${best.entry.title} · ${best.rarity.label} 𖹭",

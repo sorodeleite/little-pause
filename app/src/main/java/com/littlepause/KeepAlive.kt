@@ -110,6 +110,8 @@ class BootReceiver : BroadcastReceiver() {
             "android.intent.action.QUICKBOOT_POWERON" -> {
                 if (KeepAlive.isBlockingEnabled(context)) KeepAlive.start(context)
                 else KeepAlive.cancelWatchdog(context)
+                // o despertador prioridade máxima volta a ficar de pé
+                runCatching { scheduleAllPriorityReminders(context) }
             }
         }
     }

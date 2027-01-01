@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -166,17 +167,61 @@ internal fun GoalsScreen(
     var routineTitle by remember { mutableStateOf("") }
     var routineDays by remember { mutableStateOf((1..7).toSet()) }
     var routineDeadline by remember { mutableStateOf("20:00") }
+    var routineStart by remember { mutableStateOf("08:00") }
+    var routineBlockWindow by remember { mutableStateOf(false) }
+    // a seção das batidas nasce recolhida; o reloginho anda de
+    // segundo em segundo pro timer da janela contar ao vivo
+    var showDoneGoals by remember { mutableStateOf(false) }
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(1000)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
     var routineDifficulty by remember { mutableStateOf(GoalDifficulty.Media) }
     var routinePackages by remember {
         mutableStateOf(DEFAULT_ROUTINE_BLOCK_PACKAGES)
     }
     var routineSearch by remember { mutableStateOf("") }
+    // prioridade máxima: o despertador que só sai confirmando.
+    // o "ac" das 19:30 nasce prontinho na primeira abertura
+    var priorityReminders by remember {
+        seedAcReminder(prefs)
+        mutableStateOf(loadPriorityReminders(prefs))
+    }
+    var priorityDone by remember { mutableStateOf(loadPriorityDone(prefs)) }
+    var showPriorityEditor by remember { mutableStateOf(false) }
+    var editingPriorityId by remember { mutableStateOf<Long?>(null) }
+    var priorityTitle by remember { mutableStateOf("") }
+    var priorityTime by remember { mutableStateOf("19:30") }
+    var priorityDays by remember { mutableStateOf((1..7).toSet()) }
+    // etapinhas da meta nova e da meta que tá ganhando etapinha
+    var newStepsText by remember { mutableStateOf("") }
+    var addingStepGoalId by remember { mutableStateOf<Long?>(null) }
+    var newStepText by remember { mutableStateOf("") }
+
+    fun openPriorityEditor(reminder: PriorityReminder?) {
+        editingPriorityId = reminder?.id
+        priorityTitle = reminder?.title ?: ""
+        priorityTime = reminder?.time ?: "19:30"
+        priorityDays = reminder?.days ?: (1..7).toSet()
+        showPriorityEditor = true
+    }
+    LaunchedEffect(Unit) {
+        // garante o despertador agendado mesmo se o app foi
+        // atualizado/reinstalado desde a última vez
+        runCatching { scheduleAllPriorityReminders(context) }
+        priorityReminders = loadPriorityReminders(prefs)
+    }
 
     fun openRoutineEditor(routine: RoutineGoal?) {
         editingRoutineId = routine?.id
         routineTitle = routine?.title ?: ""
         routineDays = routine?.days ?: (1..7).toSet()
         routineDeadline = routine?.deadline ?: "20:00"
+        routineStart = routine?.startTime?.ifBlank { "08:00" } ?: "08:00"
+        routineBlockWindow = routine?.blockDuringWindow ?: false
         routineDifficulty = routine?.difficulty ?: GoalDifficulty.Media
         routinePackages = routine?.blockPackages ?: DEFAULT_ROUTINE_BLOCK_PACKAGES
         routineSearch = ""
@@ -236,7 +281,12 @@ internal fun GoalsScreen(
         if (dayOffset == 0) !goal.done || sameDay(goal.doneAt)
         else sameDay(goal.id) || (goal.done && sameDay(goal.doneAt))
     }
-    val doneCount = visible.count { it.done }
+    // abertas em cima; as batidas descem pra seção recolhível
+    // "batidas" lá embaixo, da mais recente pra mais antiga
+    val openGoals = visible.filter { !it.done }
+    val doneGoals = visible.filter { it.done }
+        .sortedByDescending { it.doneAt }
+    val doneCount = doneGoals.size
     val percent = if (visible.isEmpty()) 0 else doneCount * 100 / visible.size
     val remaining = visible.size - doneCount
     val dateLabel = SimpleDateFormat("d 'de' MMMM", Locale("pt", "BR")).format(day.time)
@@ -444,6 +494,226 @@ internal fun GoalsScreen(
             }
         }
 
+        // a seção timer 𖹭: rotina com janela (ex.: chinês 08:00-09:00)
+        // bloqueia os apps durante a janela inteira até concluir, e
+        // aqui ela vê quanto falta sem precisar ficar no celular
+        if (dayOffset == 0) {
+            val todayDate = java.time.LocalDate.now()
+            val windowRoutines = routines.filter { routine ->
+                routine.enabled && routine.blockDuringWindow &&
+                    routineWindowValid(routine.startTime, routine.deadline) &&
+                    todayDate.dayOfWeek.value in routine.days &&
+                    routineDoneKey(routine.id, todayDate) !in routineDone
+            }.sortedBy { it.startTime }
+            if (windowRoutines.isNotEmpty()) {
+                item {
+                    DiaryCard {
+                        Text(
+                            "timer 𖹭", color = DiaryBrown, fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        windowRoutines.forEach { routine ->
+                            val startAt = routineStartMillis(routine, todayDate)
+                            val endsAt = routineDeadlineMillis(routine, todayDate)
+                            val inWindow = nowMillis in startAt until endsAt
+                            val windowLength = (endsAt - startAt).coerceAtLeast(1L)
+                            val elapsedFraction = ((nowMillis - startAt).toFloat() /
+                                windowLength).coerceIn(0f, 1f)
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .border(1.dp, DiaryLine, RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        routine.title, color = DiaryBrown,
+                                        fontSize = 15.sp, modifier = Modifier.weight(1f)
+                                    )
+                                    DifficultyPill(routine.difficulty)
+                                }
+                                Text(
+                                    "${routine.startTime} – ${routine.deadline} · " +
+                                        if (routine.blockPackages.isEmpty()) {
+                                            "sem apps pra bloquear"
+                                        } else {
+                                            "quietinhos: " + routine.blockPackages
+                                                .joinToString(" · ") { pkg ->
+                                                    routineAppLabel(routineApps, pkg)
+                                                }
+                                        },
+                                    color = DiaryMuted, fontSize = 11.sp
+                                )
+                                when {
+                                    inWindow -> {
+                                        Text(
+                                            formatCountdown(endsAt - nowMillis),
+                                            color = DiaryRose, fontSize = 34.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        Box(
+                                            Modifier.fillMaxWidth().height(10.dp)
+                                                .clip(CircleShape)
+                                                .background(DiaryRoseSoft, CircleShape)
+                                        ) {
+                                            Box(
+                                                Modifier.fillMaxWidth(elapsedFraction)
+                                                    .height(10.dp).clip(CircleShape)
+                                                    .background(DiaryRose, CircleShape)
+                                            )
+                                        }
+                                        Text(
+                                            "apps quietinhos até você concluir 𖹭",
+                                            color = DiaryMuted, fontSize = 11.sp
+                                        )
+                                    }
+                                    nowMillis < startAt -> Text(
+                                        "começa às ${routine.startTime} · faltam " +
+                                            formatCountdown(startAt - nowMillis),
+                                        color = DiaryRose, fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    else -> Text(
+                                        "a janela acabou às ${routine.deadline}: " +
+                                            "conclui pra destravar os apps",
+                                        color = DiaryRose, fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        lineHeight = 16.sp
+                                    )
+                                }
+                                if (nowMillis >= startAt) {
+                                    TextButton(onClick = {
+                                        if (completeRoutineToday(prefs, routine.id)) {
+                                            goals = loadGoals(prefs)
+                                            packQueue = loadPendingPackQueue(prefs)
+                                            routineDone = loadRoutineDone(prefs)
+                                            updateLittleWidgets(context)
+                                        }
+                                    }) {
+                                        Text(
+                                            "concluí 𖹭", color = DiaryRose,
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (dayOffset == 0) {
+            item {
+                DiaryCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                "prioridade máxima ⏰",
+                                color = DiaryBrown, fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                "despertador de tela cheia, com som e vibração, " +
+                                    "que só sai quando você confirma",
+                                color = DiaryMuted, fontSize = 11.sp, lineHeight = 15.sp
+                            )
+                        }
+                        TextButton(onClick = { openPriorityEditor(null) }) {
+                            Text("+ lembrete", color = DiaryRose, fontSize = 13.sp)
+                        }
+                    }
+                    if (priorityReminders.isEmpty()) {
+                        Text(
+                            "nenhum lembrete prioridade máxima ainda ✿",
+                            color = DiaryMuted, fontSize = 12.sp
+                        )
+                    }
+                    val todayDate = java.time.LocalDate.now()
+                    priorityReminders.forEach { reminder ->
+                        val doneAt = priorityDone[
+                            priorityDoneKey(reminder.id, todayDate)
+                        ]
+                        val isToday = todayDate.dayOfWeek.value in reminder.days
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .border(1.dp, DiaryLine, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    reminder.title, color = DiaryBrown,
+                                    fontSize = 15.sp, modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    reminder.time, color = DiaryRose,
+                                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Text(
+                                routineDaysLabel(reminder.days),
+                                color = DiaryMuted, fontSize = 11.sp
+                            )
+                            Text(
+                                when {
+                                    !reminder.enabled -> "pausado, sem tocar"
+                                    doneAt != null -> "confirmado hoje às " +
+                                        SimpleDateFormat(
+                                            "HH:mm", Locale("pt", "BR")
+                                        ).format(doneAt) + " 𖹭"
+                                    !isToday -> "hoje não é dia dele"
+                                    else -> "toca hoje às ${reminder.time}, " +
+                                        "por cima de tudo"
+                                },
+                                color = DiaryMuted, fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(onClick = { openPriorityEditor(reminder) }) {
+                                    Text("editar", color = DiaryMuted, fontSize = 12.sp)
+                                }
+                                TextButton(onClick = {
+                                    val updated = priorityReminders.map {
+                                        if (it.id == reminder.id) {
+                                            it.copy(enabled = !it.enabled)
+                                        } else it
+                                    }
+                                    savePriorityReminders(prefs, updated)
+                                    priorityReminders = loadPriorityReminders(prefs)
+                                    priorityReminders.firstOrNull {
+                                        it.id == reminder.id
+                                    }?.let { schedulePriorityReminder(context, it) }
+                                }) {
+                                    Text(
+                                        if (reminder.enabled) "pausar" else "retomar",
+                                        color = DiaryMuted, fontSize = 12.sp
+                                    )
+                                }
+                                TextButton(onClick = {
+                                    savePriorityReminders(
+                                        prefs,
+                                        priorityReminders.filterNot {
+                                            it.id == reminder.id
+                                        }
+                                    )
+                                    priorityReminders = loadPriorityReminders(prefs)
+                                    schedulePriorityReminder(
+                                        context, reminder.copy(enabled = false)
+                                    )
+                                }) {
+                                    Text("apagar", color = DiaryMuted, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             DiaryCard {
                 Text("adicionar uma metinha", color = DiaryMuted, fontSize = 12.sp)
@@ -469,15 +739,47 @@ internal fun GoalsScreen(
                     color = DiaryMuted, fontSize = 11.sp
                 )
                 DifficultyChips(selected = newDifficulty) { newDifficulty = it }
+                OutlinedTextField(
+                    value = newStepsText,
+                    onValueChange = { newStepsText = it },
+                    label = {
+                        Text(
+                            "etapinhas, uma por linha (opcional)",
+                            color = DiaryMuted, fontSize = 11.sp
+                        )
+                    },
+                    placeholder = {
+                        Text("cômoda\nestante\ncama", color = DiaryRose)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = diaryFieldColors()
+                )
+                val newStepCount = newStepsText.lines()
+                    .count { it.isNotBlank() }
+                Text(
+                    if (newStepCount == 0) {
+                        "com etapinhas a recompensa cresce: 3-4 sobem o " +
+                            "pacotinho de nível, 5-7 ganham um extra, " +
+                            "8+ valem 2 caprichados 𖹭"
+                    } else {
+                        "$newStepCount etapinhas · vale: " +
+                            stepRewardLabel(newDifficulty, newStepCount)
+                    },
+                    color = DiaryMuted, fontSize = 11.sp, lineHeight = 15.sp
+                )
                 val canAdd = newTitle.isNotBlank() && dayOffset == 0
                 Box(
                     Modifier.fillMaxWidth().clip(CircleShape)
                         .background(if (canAdd) DiaryBrown else DiaryRoseSoft, CircleShape)
                         .then(if (canAdd) Modifier.clickable {
                             goals = addGoal(
-                                prefs, newTitle.trim(), difficulty = newDifficulty
+                                prefs, newTitle.trim(),
+                                difficulty = newDifficulty,
+                                steps = newStepsText.lines()
                             ).first
                             newTitle = ""
+                            newStepsText = ""
                         } else Modifier)
                         .padding(vertical = 15.dp),
                     contentAlignment = Alignment.Center
@@ -505,9 +807,10 @@ internal fun GoalsScreen(
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                "nascem de novo em cada dia marcado. passou do " +
-                                    "horário sem concluir, os apps escolhidos ficam " +
-                                    "quietinhos até você concluir",
+                                "nascem de novo em cada dia marcado. com janela " +
+                                    "e timer, os apps ficam quietinhos durante ela " +
+                                    "inteira; passou do horário sem concluir, " +
+                                    "continuam quietinhos até você concluir",
                                 color = DiaryMuted, fontSize = 11.sp, lineHeight = 15.sp
                             )
                         }
@@ -554,7 +857,16 @@ internal fun GoalsScreen(
                                 }
                                 Text(
                                     "${routineDaysLabel(routine.days)} · " +
-                                        "até às ${routine.deadline}",
+                                        if (routine.blockDuringWindow &&
+                                            routineWindowValid(
+                                                routine.startTime, routine.deadline
+                                            )
+                                        ) {
+                                            "janela ${routine.startTime}–" +
+                                                "${routine.deadline} com timer"
+                                        } else {
+                                            "até às ${routine.deadline}"
+                                        },
                                     color = DiaryMuted, fontSize = 11.sp
                                 )
                                 Text(
@@ -568,17 +880,37 @@ internal fun GoalsScreen(
                                     },
                                     color = DiaryMuted, fontSize = 11.sp
                                 )
+                                val inWindowNow = routine.enabled && isToday &&
+                                    !doneToday && routine.blockDuringWindow &&
+                                    routineWindowValid(
+                                        routine.startTime, routine.deadline
+                                    ) && nowMillis in routineStartMillis(
+                                        routine, today
+                                    ) until routineDeadlineMillis(routine, today)
                                 Text(
                                     when {
                                         !routine.enabled -> "pausada, sem cobrança"
                                         doneToday -> "concluída hoje 𖹭"
                                         !isToday -> "hoje não é dia dela"
+                                        inWindowNow ->
+                                            "no timer agora · faltam " +
+                                                formatCountdown(
+                                                    routineDeadlineMillis(
+                                                        routine, today
+                                                    ) - nowMillis
+                                                )
                                         routine.id in overdueIds ->
                                             "atrasada: os apps ficam quietinhos " +
                                                 "até você concluir"
+                                        routine.blockDuringWindow &&
+                                            routineWindowValid(
+                                                routine.startTime, routine.deadline
+                                            ) ->
+                                            "timer começa às ${routine.startTime}"
                                         else -> "pra hoje, até às ${routine.deadline}"
                                     },
-                                    color = if (routine.id in overdueIds &&
+                                    color = if ((routine.id in overdueIds ||
+                                            inWindowNow) &&
                                         routine.enabled && !doneToday
                                     ) DiaryRose else DiaryMuted,
                                     fontSize = 11.sp, fontWeight = FontWeight.SemiBold
@@ -669,7 +1001,7 @@ internal fun GoalsScreen(
             }
         }
 
-        if (visible.isEmpty()) {
+        if (openGoals.isEmpty() && doneGoals.isEmpty()) {
             item {
                 DiaryCard {
                     Text("nada por aqui ainda ✿", color = DiaryBrown, fontSize = 14.sp)
@@ -681,7 +1013,11 @@ internal fun GoalsScreen(
             }
         }
 
-        visible.forEach { goal ->
+        val orderedGoals = openGoals + if (showDoneGoals) doneGoals else emptyList()
+        orderedGoals.forEachIndexed { index, goal ->
+            if (index == openGoals.size && doneGoals.isNotEmpty()) {
+                item(key = "batidas-header") { DoneGoalsHeader(doneGoals.size, showDoneGoals) { showDoneGoals = !showDoneGoals } }
+            }
             item(key = goal.id) {
                 DiaryCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -698,9 +1034,17 @@ internal fun GoalsScreen(
                             if (goal.done) Text("𖹭", color = DiaryRose, fontSize = 17.sp)
                         }
                         Text(
-                            if (goal.done && goal.doneAt > 0L)
-                                SimpleDateFormat("HH:mm", Locale("pt", "BR")).format(goal.doneAt)
-                            else "metinha",
+                            if (goal.done && goal.doneAt > 0L) {
+                                if (sameDay(goal.doneAt)) {
+                                    "batida às " + SimpleDateFormat(
+                                        "HH:mm", Locale("pt", "BR")
+                                    ).format(goal.doneAt)
+                                } else {
+                                    "batida " + SimpleDateFormat(
+                                        "d MMM 'às' HH:mm", Locale("pt", "BR")
+                                    ).format(goal.doneAt)
+                                }
+                            } else "metinha",
                             color = DiaryRose, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(start = 12.dp)
                                 .background(DiaryRoseSoft, CircleShape)
@@ -740,6 +1084,122 @@ internal fun GoalsScreen(
                             }
                         }
                     }
+                    if (goal.steps.isNotEmpty()) {
+                        val stepsDone = goal.steps.count { it.done }
+                        Column(
+                            Modifier.padding(start = 46.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                "$stepsDone de ${goal.steps.size} etapinhas · vale: " +
+                                    stepRewardLabel(
+                                        goal.difficulty, goal.steps.size
+                                    ),
+                                color = DiaryMuted, fontSize = 11.sp
+                            )
+                            goal.steps.forEachIndexed { stepIndex, step ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        Modifier.size(22.dp).clip(CircleShape)
+                                            .background(
+                                                if (step.done) DiaryRoseSoft
+                                                else Color.White, CircleShape
+                                            )
+                                            .border(
+                                                1.5.dp,
+                                                if (step.done) DiaryRose
+                                                else DiaryLine, CircleShape
+                                            )
+                                            .then(
+                                                if (!goal.done) Modifier.clickable {
+                                                    persistGoals(goals.map { g ->
+                                                        if (g.id == goal.id) {
+                                                            g.copy(
+                                                                steps = g.steps
+                                                                    .mapIndexed { i, st ->
+                                                                        if (i == stepIndex) {
+                                                                            st.copy(
+                                                                                done = !st.done
+                                                                            )
+                                                                        } else st
+                                                                    }
+                                                            )
+                                                        } else g
+                                                    })
+                                                } else Modifier
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (step.done) {
+                                            Text("✓", color = DiaryRose, fontSize = 12.sp)
+                                        }
+                                    }
+                                    Text(
+                                        step.title, color = DiaryBrown,
+                                        fontSize = 13.sp,
+                                        textDecoration = if (step.done) {
+                                            TextDecoration.LineThrough
+                                        } else null,
+                                        modifier = Modifier.weight(1f)
+                                            .padding(start = 10.dp)
+                                    )
+                                    if (!goal.done) {
+                                        TextButton(onClick = {
+                                            persistGoals(goals.map { g ->
+                                                if (g.id == goal.id) {
+                                                    g.copy(
+                                                        steps = g.steps
+                                                            .filterIndexed { i, _ ->
+                                                                i != stepIndex
+                                                            }
+                                                    )
+                                                } else g
+                                            })
+                                        }) {
+                                            Text("×", color = DiaryMuted, fontSize = 14.sp)
+                                        }
+                                    }
+                                }
+                            }
+                            if (!goal.done && stepsDone == goal.steps.size) {
+                                Text(
+                                    "todas as etapinhas prontas, bate a meta 𖹭",
+                                    color = DiaryRose, fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                    if (addingStepGoalId == goal.id && !goal.done) {
+                        Row(
+                            Modifier.padding(start = 46.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = newStepText,
+                                onValueChange = { newStepText = it },
+                                placeholder = {
+                                    Text("nova etapinha", color = DiaryRose)
+                                },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = diaryFieldColors()
+                            )
+                            TextButton(onClick = {
+                                val title = newStepText.trim()
+                                if (title.isNotEmpty()) {
+                                    persistGoals(goals.map { g ->
+                                        if (g.id == goal.id) {
+                                            g.copy(steps = g.steps + GoalStep(title))
+                                        } else g
+                                    })
+                                }
+                                newStepText = ""
+                                addingStepGoalId = null
+                            }) { Text("pôr", color = DiaryRose, fontSize = 12.sp) }
+                        }
+                    }
                     Row(
                         Modifier.padding(start = 46.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -769,9 +1229,20 @@ internal fun GoalsScreen(
                                     goals = completeGoal(prefs, goal.id).first
                                     packQueue = loadPendingPackQueue(prefs)
                                 }) { Text("bati 𖹭", color = DiaryRose, fontSize = 12.sp) }
+                                TextButton(onClick = {
+                                    addingStepGoalId =
+                                        if (addingStepGoalId == goal.id) null
+                                        else goal.id
+                                    newStepText = ""
+                                }) {
+                                    Text(
+                                        "+ etapinha", color = DiaryMuted,
+                                        fontSize = 12.sp
+                                    )
+                                }
                             } else {
                                 Text(
-                                    "batida, rendeu pacotinho",
+                                    "rendeu pacotinho 𖹭",
                                     color = DiaryMuted, fontSize = 12.sp,
                                     modifier = Modifier.padding(end = 8.dp)
                                 )
@@ -790,6 +1261,14 @@ internal fun GoalsScreen(
             }
         }
 
+        if (!showDoneGoals && doneGoals.isNotEmpty()) {
+            item(key = "batidas-header") {
+                DoneGoalsHeader(doneGoals.size, showDoneGoals) {
+                    showDoneGoals = !showDoneGoals
+                }
+            }
+        }
+
         item {
             DiaryCard {
                 Text("seus cards moram no binder 𖹭", color = DiaryBrown, fontSize = 14.sp)
@@ -801,11 +1280,134 @@ internal fun GoalsScreen(
         }
     }
 
+    if (showPriorityEditor) {
+        val validTime = Regex("^([01][0-9]|2[0-3]):[0-5][0-9]$")
+            .matches(priorityTime)
+        val canSavePriority = priorityTitle.isNotBlank() &&
+            priorityDays.isNotEmpty() && validTime
+        AlertDialog(
+            onDismissRequest = { showPriorityEditor = false },
+            title = {
+                Text(
+                    if (editingPriorityId == null) "novo prioridade máxima ⏰"
+                    else "editar prioridade máxima ⏰",
+                    color = DiaryBrown
+                )
+            },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = priorityTitle,
+                        onValueChange = { priorityTitle = it },
+                        label = { Text("lembrete", color = DiaryMuted, fontSize = 11.sp) },
+                        placeholder = { Text("ex.: tomar o ac", color = DiaryRose) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = diaryFieldColors()
+                    )
+                    OutlinedTextField(
+                        value = priorityTime,
+                        onValueChange = {
+                            priorityTime = it
+                                .filter { c -> c.isDigit() || c == ':' }.take(5)
+                        },
+                        label = { Text("toca às", color = DiaryMuted, fontSize = 11.sp) },
+                        placeholder = { Text("19:30", color = DiaryRose) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = diaryFieldColors()
+                    )
+                    Text("dias da semana", color = DiaryBrown, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ROUTINE_DAY_CHIPS.forEach { (day, label) ->
+                            val active = day in priorityDays
+                            Box(
+                                Modifier.weight(1f).clip(CircleShape)
+                                    .background(
+                                        if (active) DiaryRoseSoft else Color.White,
+                                        CircleShape
+                                    )
+                                    .border(1.dp, DiaryLine, CircleShape)
+                                    .clickable {
+                                        priorityDays = if (active) {
+                                            priorityDays - day
+                                        } else priorityDays + day
+                                    }
+                                    .padding(vertical = 9.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    label,
+                                    color = if (active) DiaryRose else DiaryMuted,
+                                    fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        "no horário ele abre por cima de tudo, com som e " +
+                            "vibração, e só sai quando você confirma " +
+                            "(ou pede soneca de 5 min)",
+                        color = DiaryMuted, fontSize = 11.sp, lineHeight = 15.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = canSavePriority,
+                    onClick = {
+                        val editingId = editingPriorityId
+                        if (editingId != null) {
+                            savePriorityReminders(
+                                prefs,
+                                priorityReminders.map { reminder ->
+                                    if (reminder.id == editingId) {
+                                        reminder.copy(
+                                            title = priorityTitle.trim(),
+                                            time = priorityTime,
+                                            days = priorityDays
+                                        )
+                                    } else reminder
+                                }
+                            )
+                        } else {
+                            addPriorityReminder(
+                                prefs, priorityTitle, priorityTime, priorityDays
+                            )
+                        }
+                        priorityReminders = loadPriorityReminders(prefs)
+                        priorityReminders.forEach {
+                            schedulePriorityReminder(context, it)
+                        }
+                        showPriorityEditor = false
+                    }
+                ) { Text("guardar ⏰", color = DiaryRose) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPriorityEditor = false }) {
+                    Text("deixa quieto", color = DiaryMuted)
+                }
+            },
+            containerColor = Color.White
+        )
+    }
+
     if (showRoutineEditor) {
-        val validDeadline = Regex("^([01][0-9]|2[0-3]):[0-5][0-9]$")
-            .matches(routineDeadline)
+        val timeRegex = Regex("^([01][0-9]|2[0-3]):[0-5][0-9]$")
+        val validDeadline = timeRegex.matches(routineDeadline)
+        val validWindow = !routineBlockWindow ||
+            (timeRegex.matches(routineStart) &&
+                routineWindowValid(routineStart, routineDeadline))
         val canSave = routineTitle.isNotBlank() && routineDays.isNotEmpty() &&
-            validDeadline
+            validDeadline && validWindow
         AlertDialog(
             onDismissRequest = { showRoutineEditor = false },
             title = {
@@ -881,6 +1483,68 @@ internal fun GoalsScreen(
                         )
                         DifficultyChips(selected = routineDifficulty) {
                             routineDifficulty = it
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            routineBlockWindow = !routineBlockWindow
+                        },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = routineBlockWindow,
+                            onCheckedChange = { routineBlockWindow = it },
+                            colors = CheckboxDefaults.colors(checkedColor = DiaryRose)
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "janela com timer 𖹭",
+                                color = DiaryBrown, fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                "bloqueia os apps durante a janela inteira, " +
+                                    "tipo estudar das 08:00 às 09:00",
+                                color = DiaryMuted, fontSize = 11.sp,
+                                lineHeight = 15.sp
+                            )
+                        }
+                    }
+                    if (routineBlockWindow) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = routineStart,
+                                onValueChange = {
+                                    routineStart = it
+                                        .filter { c -> c.isDigit() || c == ':' }
+                                        .take(5)
+                                },
+                                label = {
+                                    Text("começa às", color = DiaryMuted, fontSize = 11.sp)
+                                },
+                                placeholder = { Text("08:00", color = DiaryRose) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = diaryFieldColors()
+                            )
+                            Text(
+                                "até às $routineDeadline",
+                                color = DiaryMuted, fontSize = 12.sp,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (!validWindow) {
+                            Text(
+                                "o começo precisa ser antes do horário de concluir",
+                                color = DiaryRose, fontSize = 11.sp
+                            )
                         }
                     }
                     Text(
@@ -962,6 +1626,8 @@ internal fun GoalsScreen(
                                             title = routineTitle.trim(),
                                             days = routineDays,
                                             deadline = routineDeadline,
+                                            startTime = routineStart,
+                                            blockDuringWindow = routineBlockWindow,
                                             difficulty = routineDifficulty,
                                             blockPackages = routinePackages
                                         )
@@ -974,6 +1640,8 @@ internal fun GoalsScreen(
                                 title = routineTitle,
                                 days = routineDays,
                                 deadline = routineDeadline,
+                                startTime = routineStart,
+                                blockDuringWindow = routineBlockWindow,
                                 difficulty = routineDifficulty,
                                 blockPackages = routinePackages
                             )
@@ -990,6 +1658,34 @@ internal fun GoalsScreen(
             },
             containerColor = Color.White
         )
+    }
+}
+
+/** a cabecinha da seção recolhível das metas já batidas. */
+@Composable
+private fun DoneGoalsHeader(count: Int, expanded: Boolean, onToggle: () -> Unit) {
+    DiaryCard {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clickable { onToggle() }
+                .padding(vertical = 2.dp)
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    "batidas 𖹭", color = DiaryBrown, fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    if (count == 1) "1 metinha batida, toca pra ver"
+                    else "$count metinhas batidas, toca pra ver",
+                    color = DiaryMuted, fontSize = 11.sp
+                )
+            }
+            Text(
+                if (expanded) "▾" else "▸",
+                color = DiaryRose, fontSize = 20.sp, fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
 
