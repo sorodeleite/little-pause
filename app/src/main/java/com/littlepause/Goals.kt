@@ -55,7 +55,7 @@ internal fun parseGoalDifficulty(raw: String?): GoalDifficulty? =
         else -> null
     }
 
-data class LittleGoal(
+internal data class LittleGoal(
     val id: Long,
     val title: String,
     val done: Boolean = false,

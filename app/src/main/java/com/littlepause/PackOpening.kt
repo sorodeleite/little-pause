@@ -304,7 +304,7 @@ private fun Modifier.dragToSpin3d(
     if (!enabled) return@pointerInput
     awaitPointerEventScope {
         while (true) {
-            val down = awaitFirstDown(PointerEventPass.Initial)
+            val down = awaitFirstDown(pass = PointerEventPass.Initial)
             down.consume()
             var lastX = down.position.x
             var lastY = down.position.y

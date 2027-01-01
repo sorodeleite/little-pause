@@ -908,7 +908,7 @@ private fun BinderKeychain(charm: String, modifier: Modifier = Modifier) {
         // o pingente, girando e balançando a partir da correntinha
         Box(
             Modifier.offset(y = (-3).dp).graphicsLayer {
-                rotationY = rotationY.value
+                this.rotationY = rotationY.value
                 rotationX = -5f
                 rotationZ = swing.value
                 transformOrigin = TransformOrigin(0.5f, 0f)
@@ -1966,11 +1966,11 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                         // a projeção exata do centro da face, pra
                         // borda dela casar com a lombada
                         val faceOff = volumeFaceOffsetPx(
-                            spin, binderTilt, 38f, density, showingBack
+                            spin, binderTilt, 38f, density.density, showingBack
                         )
                         translationX = faceOff.x
                         translationY = faceOff.y
-                        cameraDistance = VolumeCameraFactor * density
+                        cameraDistance = VolumeCameraFactor * density.density
                     }
                 ) {
                 // por baixo da capa girando: dentro da capa, que
@@ -2001,7 +2001,7 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                         rotationY = -90f * progress
                         rotationX = -3f * progress
                         transformOrigin = TransformOrigin(0f, 0.5f)
-                        cameraDistance = 8.5f * density
+                        cameraDistance = 8.5f * density.density
                         alpha = if (progress < 0.75f) 1f
                         else 1f - (progress - 0.75f) / 0.25f
                     }
@@ -2573,7 +2573,7 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                 rotationY = pageFlip.value
                 rotationX = -2.5f * abs(pageFlip.value) / 62f
                 transformOrigin = TransformOrigin(0f, 0.5f)
-                cameraDistance = 8.5f * density
+                cameraDistance = 8.5f * density.density
                 alpha = 1f - abs(pageFlip.value) / 62f * 0.25f
             }.clip(pageShape).pageBackground(page.background)
                 .border(1.dp, DiaryLine, pageShape)
