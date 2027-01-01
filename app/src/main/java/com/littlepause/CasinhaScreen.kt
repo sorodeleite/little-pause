@@ -28,13 +28,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 
 /*
- * a casinha é o site de verdade, ao vivo, dentro do app.
- * nada do site é copiado pra cá: o WebView carrega a página original
- * e o estado dela (diário, quartinho) fica guardado no aparelho.
+ * a casinha é a cópia local do site, dentro do app (assets/casinha),
+ * traduzida pra pt-br. funciona offline e o estado dela (diário,
+ * quartinho) fica guardado no aparelho.
  */
 
-private const val CASINHA_URL = "https://hoowahaus.pages.dev/"
-private const val CASINHA_HOST = "hoowahaus.pages.dev"
+private const val CASINHA_URL = "file:///android_asset/casinha/index.html"
 
 @Composable
 internal fun CasinhaScreen(active: Boolean) {
@@ -65,6 +64,9 @@ internal fun CasinhaScreen(active: Boolean) {
                         useWideViewPort = true
                         loadWithOverviewMode = true
                         cacheMode = WebSettings.LOAD_DEFAULT
+                        // a cópia local mora nos assets do app
+                        allowFileAccess = true
+                        allowContentAccess = true
                     }
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(
@@ -72,8 +74,10 @@ internal fun CasinhaScreen(active: Boolean) {
                             request: WebResourceRequest
                         ): Boolean {
                             val url = request.url
-                            // dentro da casinha fica; link pra fora abre no navegador
-                            return if (url.host == CASINHA_HOST) {
+                            // arquivo local fica; link pra fora abre no navegador
+                            return if (url.scheme == "file" || url.scheme == "data" ||
+                                url.scheme == "blob" || url.scheme == "about"
+                            ) {
                                 false
                             } else {
                                 runCatching {
@@ -128,8 +132,7 @@ internal fun CasinhaScreen(active: Boolean) {
                 SoftCard {
                     PixelText("a casinha não abriu", color = Ink, size = 20)
                     Text(
-                        "parece que a internet cochilou um pouquinho. " +
-                            "confere a conexão e tenta de novo, tá?",
+                        "ela tropeçou ao abrir. tenta de novo, tá?",
                         color = Muted, fontSize = 12.sp
                     )
                     CushionButton(
