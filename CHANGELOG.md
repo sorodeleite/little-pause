@@ -2,7 +2,7 @@
 
 # novidades do little pause
 
-## em breve — metas, photocards e casinha nova
+## 0.8.0 — metas, photocards e a casinha dentro do app
 
 - **adeus, calendário** — a aba do calendário se aposentou (para os dias, o caminho agora é o
   *Jorte* sincronizado com o Google Calendar) e o app ficou bem mais leve sem ele
@@ -12,9 +12,11 @@
   fichinhas por membro, álbum/era e origem; a raridade nasce da origem (inclusão de álbum é
   comum, pob de loja é raro, lucky draw e fansign são super raros, evento limitado é lendário ✧)
   e todo pacotinho garante pelo menos um especial ou melhor
-- **casinha nova** — o visual inteiro mudou: céu índigo com coraçõezinhos, cartões creme com
-  costurinha tracejada, botões almofadinha, xadrez rosa e texto ameixa. a pausa, os horários e
-  os limites continuam funcionando do mesmo jeitinho de sempre
+- **casinha dentro do app** — a aba nova abre a casinha inteirinha, traduzida e funcionando
+  sem internet, do lado de hoje, metas e pausas
+- **visual novo** — céu índigo com coraçõezinhos, cartões creme com costurinha tracejada,
+  botões almofadinha e xadrez rosa. a pausa, os horários e os limites continuam do mesmo
+  jeitinho de sempre
 
 ## 0.7.6 — 2026-12-02 · bloqueio reconhece o app que já estava aberto
 
