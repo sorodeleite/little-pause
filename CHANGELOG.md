@@ -2,6 +2,10 @@
 
 # novidades do little pause
 
+## 0.8.3 — painéis da casinha desesmagados
+
+- **caixinha e guia inteiros** — tirado o que esmagava os painéis da casinha no celular; o balão de diálogo e o guia agora aparecem com texto e botões à vista, testado em tamanho de celular antes de publicar
+
 ## 0.8.2 — fotos de verdade e abertura de pacotinho
 
 - **caixinha da casinha no lugar** — o balãozinho de diálogo subiu e agora cabe inteiro acima das abas, com os botões à vista

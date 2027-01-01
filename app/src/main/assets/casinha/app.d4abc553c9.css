@@ -314,16 +314,15 @@ button,input,textarea{font:inherit;color:inherit;border:0;background:none;paddin
 #tray .parts .cel:disabled{color:#c0a4bc}
 #tray .parts .cel:disabled img{opacity:.4}
 /* ajustes da cópia dentro do little pause: os painéis cabem na tela do celular.
-   o balãozinho do tutorial (#tw) e as janelinhas (.wn) têm largura fixa em rem
-   e o JS posiciona alguns deles; numa tela estreita isso vazava pelas bordas
-   e o botão de fechar ficava fora do alcance. aqui tudo fica preso dentro da
-   largura/altura visível, com uma margenzinha. */
-#tw{left:.8rem!important;right:.8rem;width:auto;max-width:calc(100vw - 1.6rem);box-sizing:border-box}
+   nada de unidade dvh aqui: no WebView do Android ela não acompanha a altura
+   visível da aba e esmagava o balãozinho e as janelinhas numa faixinha.
+   altura é a do conteúdo, teto em % do contêiner (que ocupa a tela toda),
+   sem overflow que encolha o painel e sem animação de entrada com scaleY,
+   que também podia congelar o painel esmagado no WebView. */
+#tw{left:.8rem!important;right:.8rem;width:auto;max-width:calc(100% - 1.6rem);box-sizing:border-box;max-height:none;overflow:visible}
 #tc,#out{padding:.8rem;box-sizing:border-box}
-#tc>.wn,#out>.wn,.wn{max-width:calc(100vw - 1.6rem);max-height:calc(100dvh - 1.6rem);overflow:auto;box-sizing:border-box}
-#toast{max-width:calc(100vw - 1.6rem);box-sizing:border-box}
-
-/* o balãozinho de baixo não pode sumir atrás da barra de abas do app:
-   altura máxima menor e os botões sempre visíveis no fim dele */
-#tw{max-height:calc(100dvh - 10rem)}
-#ta{position:sticky;bottom:0;background:inherit}
+#tc>.wn,#out>.wn{max-width:calc(100% - 1.6rem);max-height:calc(100% - 1.6rem);overflow:auto;box-sizing:border-box;align-self:center;flex:none}
+.wn{max-width:calc(100% - 1.6rem);box-sizing:border-box}
+#toast{max-width:calc(100% - 1.6rem);box-sizing:border-box}
+#ta{position:static}
+.pop,#tw.pop{animation:none}
