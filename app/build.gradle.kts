@@ -42,8 +42,8 @@ android {
         applicationId = "com.littlepause"
         minSdk = 26
         targetSdk = 35
-        versionCode = 37
-        versionName = "0.8.7"
+        versionCode = 38
+        versionName = "0.8.8"
     }
 
     compileOptions {
