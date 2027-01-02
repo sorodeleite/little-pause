@@ -148,6 +148,7 @@ internal fun GoalsScreen(
     var collection by remember { mutableStateOf(loadCollection(prefs)) }
     var wishlist by remember { mutableStateOf(loadWishlist(prefs)) }
     var newTitle by remember { mutableStateOf("") }
+    var testNotice by remember { mutableStateOf<String?>(null) }
     var newDifficulty by remember { mutableStateOf(GoalDifficulty.Media) }
     var showDiet by remember { mutableStateOf(false) }
     var opening by remember { mutableStateOf<List<Photocard>?>(null) }
@@ -773,13 +774,35 @@ internal fun GoalsScreen(
                     Modifier.fillMaxWidth().clip(CircleShape)
                         .background(if (canAdd) DiaryBrown else DiaryRoseSoft, CircleShape)
                         .then(if (canAdd) Modifier.clickable {
-                            goals = addGoal(
-                                prefs, newTitle.trim(),
-                                difficulty = newDifficulty,
-                                steps = newStepsText.lines()
-                            ).first
-                            newTitle = ""
-                            newStepsText = ""
+                            if (newTitle.trim().equals(
+                                    "teste_wishlist", ignoreCase = true
+                                )
+                            ) {
+                                // código de teste: não cria meta nem entra
+                                // na coleção, só abre um pacotinho com um
+                                // card da wishlist pra testar o suspense
+                                val testPack = drawWishlistTestPack(wishlist)
+                                if (testPack == null) {
+                                    testNotice = "sua wishlist tá vazinha 𖹭 " +
+                                        "marca um card com coraçãozinho lá " +
+                                        "no binder e tenta de novo"
+                                } else {
+                                    testNotice = null
+                                    newTitle = ""
+                                    newStepsText = ""
+                                    openingDifficulty = GoalDifficulty.Media
+                                    opening = testPack
+                                }
+                            } else {
+                                testNotice = null
+                                goals = addGoal(
+                                    prefs, newTitle.trim(),
+                                    difficulty = newDifficulty,
+                                    steps = newStepsText.lines()
+                                ).first
+                                newTitle = ""
+                                newStepsText = ""
+                            }
                         } else Modifier)
                         .padding(vertical = 15.dp),
                     contentAlignment = Alignment.Center
@@ -788,6 +811,19 @@ internal fun GoalsScreen(
                         if (dayOffset == 0) "+ adicionar" else "volta pra hoje pra adicionar",
                         color = if (canAdd) Color.White else DiaryMuted,
                         fontSize = 15.sp, fontWeight = FontWeight.Medium
+                    )
+                }
+                Text(
+                    "pra testar o suspense da wishlist: escreve " +
+                        "teste_wishlist aqui em cima e toca em adicionar 𖹭 " +
+                        "sai um pacotinho com um card da sua wishlist " +
+                        "(só teste, não entra na coleção)",
+                    color = DiaryMuted, fontSize = 11.sp, lineHeight = 15.sp
+                )
+                testNotice?.let { notice ->
+                    Text(
+                        notice, color = DiaryRose, fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold, lineHeight = 16.sp
                     )
                 }
             }
@@ -2030,9 +2066,11 @@ internal fun LazyListScope.wishlistSection(
             )
             DiaryCard {
                 Text(
-                    "os da wishlist são mais difíceis de sair, pra dar gosto " +
-                        "quando vierem 𖹭 eles têm menos da metade da chance " +
-                        "dos outros dentro da raridade deles",
+                    "os da wishlist são mais difíceis de sair mesmo, pra dar " +
+                        "gosto quando vierem 𖹭 eles têm só um quarto da chance " +
+                        "dos outros dentro da raridade deles, seja comum ou " +
+                        "lendário, e quando um sair vem com selinho de " +
+                        "\"na sua wishlist!\" no cantinho",
                     color = DiaryMuted, fontSize = 12.sp, lineHeight = 17.sp
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2042,7 +2080,10 @@ internal fun LazyListScope.wishlistSection(
                             candidate.label,
                             color = if (active) Color.White else DiaryMuted,
                             fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                            modifier = Modifier.clip(CircleShape)
+                            textAlign = TextAlign.Center,
+                            // cada filtro pega 1/3 da largura: rótulo
+                            // inteiro, sem "só" cortado na beirinha
+                            modifier = Modifier.weight(1f).clip(CircleShape)
                                 .background(
                                     if (active) DiaryRose else Color.White, CircleShape
                                 )
@@ -2052,7 +2093,7 @@ internal fun LazyListScope.wishlistSection(
                                     CircleShape
                                 )
                                 .clickable { onFilterChange(candidate) }
-                                .padding(horizontal = 11.dp, vertical = 7.dp)
+                                .padding(horizontal = 4.dp, vertical = 7.dp)
                         )
                     }
                 }

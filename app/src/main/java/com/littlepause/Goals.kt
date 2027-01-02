@@ -589,7 +589,12 @@ internal val photocardCatalog: List<PhotocardCatalogEntry> = buildList {
     add(PhotocardCatalogEntry("limitado-6-wonhee", PhotocardMember.Wonhee, "break even", PhotocardOrigin.EventoLimitado))
 }
 
-internal data class Photocard(val entry: PhotocardCatalogEntry) {
+internal data class Photocard(
+    val entry: PhotocardCatalogEntry,
+    // retrato da wishlist no momento do sorteio: é ele que faz o
+    // selinho "na sua wishlist!" aparecer no cantinho da carta
+    val inWishlist: Boolean = false
+) {
     val member: PhotocardMember get() = entry.member
     val rarity: PhotocardRarity get() = entry.rarity
 }
@@ -611,12 +616,16 @@ private fun drawRarity(
 
 /*
  * a wishlist dela: os cards marcados saem mais difíceis de propósito,
- * com 40% do peso normal dentro da raridade deles (menos da metade),
- * pra dar gosto quando vierem. é peso relativo: se ela marcar o
- * catálogo inteiro, todo mundo fica igualmente difícil e o sorteio
- * volta a ser o de sempre.
+ * com só 25% do peso normal (um quarto da chance de um card igual
+ * fora da wishlist), pra dar gosto quando vierem. o desconto é
+ * aplicado aqui no drawEntry, DEPOIS que a raridade já foi sorteada,
+ * então vale pra qualquer raridade (comum da wishlist também fica
+ * difícil) e pra qualquer dificuldade de meta (fácil/média/difícil
+ * só mudam os pesos de raridade, todos passam por aqui). é peso
+ * relativo dentro da raridade: se ela marcar todos os cards de uma
+ * raridade, eles ficam igualmente difíceis entre si.
  */
-internal const val WISHLIST_WEIGHT_PERCENT = 40
+internal const val WISHLIST_WEIGHT_PERCENT = 25
 
 private fun drawEntry(
     random: Random,
@@ -650,7 +659,28 @@ internal fun drawPhotocardPack(
         rarities[rarities.lastIndex] =
             drawRarity(random, difficulty, atLeastEspecial = true)
     }
-    return rarities.map { rarity -> Photocard(drawEntry(random, rarity, wishlist)) }
+    return rarities.map { rarity ->
+        val entry = drawEntry(random, rarity, wishlist)
+        Photocard(entry, inWishlist = entry.id in wishlist)
+    }
+}
+
+/**
+ * pacotinho de teste do código "teste_wishlist": o primeiro card é
+ * um aleatório da wishlist dela (pra testar o suspense, o tambor e
+ * o paraaam sem esperar a sorte), os outros 4 são sorteio normal.
+ * é só teste: quem chama NÃO guarda na coleção. wishlist vazia (ou
+ * só com id que não existe mais) devolve null.
+ */
+internal fun drawWishlistTestPack(
+    wishlist: Set<String>,
+    random: Random = Random.Default
+): List<Photocard>? {
+    val wished = photocardCatalog.filter { it.id in wishlist }
+    if (wished.isEmpty()) return null
+    val star = wished[random.nextInt(wished.size)]
+    val rest = drawPhotocardPack(GoalDifficulty.Media, wishlist, random).take(4)
+    return listOf(Photocard(star, inWishlist = true)) + rest
 }
 
 /** a wishlist é um conjuntinho de ids do catálogo, guardado local. */

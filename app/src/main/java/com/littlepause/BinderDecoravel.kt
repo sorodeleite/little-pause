@@ -17,6 +17,9 @@ import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -28,8 +31,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -47,6 +52,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.GenericShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,6 +68,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,8 +86,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.ContentScale
@@ -86,9 +97,13 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.Job
@@ -185,6 +200,8 @@ private data class BinderVolume(
     val spineImage: String? = null,
     /** textinho vertical da lombada, se ela quiser um. */
     val spineText: String = "",
+    /** adesivinhos colados na lombada, igual às outras superfícies. */
+    val spineStickers: List<BinderSticker> = emptyList(),
     val backBackground: Int = -1,
     val backImage: String? = null,
     val backStickers: List<BinderSticker> = emptyList(),
@@ -269,7 +286,12 @@ internal fun sortedPhotocards(
 /** os botõezinhos de ordem, compartilhados pelo seletor e pela coleção. */
 @Composable
 internal fun CardSortChips(sort: CardSort, onChange: (CardSort) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    // grade de verdade: cada chip pega 1/4 da largura e o rótulo
+    // cabe inteiro ("repetidos" não vira "re" cortado na beirinha)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         CardSort.entries.forEach { candidate ->
             val selected = sort == candidate
             Text(
@@ -278,11 +300,12 @@ internal fun CardSortChips(sort: CardSort, onChange: (CardSort) -> Unit) {
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
-                modifier = Modifier.clip(CircleShape)
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f).clip(CircleShape)
                     .background(if (selected) DiaryRose else Color.White, CircleShape)
                     .border(1.dp, DiaryLine, CircleShape)
                     .clickable { onChange(candidate) }
-                    .padding(horizontal = 9.dp, vertical = 7.dp)
+                    .padding(horizontal = 4.dp, vertical = 7.dp)
             )
         }
     }
@@ -383,6 +406,7 @@ private fun parseBinderVolume(item: JSONObject): BinderVolume = BinderVolume(
         .coerceIn(-1, pageBackgrounds.lastIndex),
     spineImage = item.optString("spineImage").takeIf { it.isNotEmpty() },
     spineText = item.optString("spineText"),
+    spineStickers = parseBinderStickers(item.optJSONArray("spineStickers")),
     backBackground = item.optInt("backBackground", -1)
         .coerceIn(-1, pageBackgrounds.lastIndex),
     backImage = item.optString("backImage").takeIf { it.isNotEmpty() },
@@ -487,6 +511,8 @@ private fun saveBinder(prefs: SharedPreferences, data: BinderData) {
         }
         val coverStickers = JSONArray()
         volume.coverStickers.forEachIndexed { i, sticker -> coverStickers.put(stickerToJson(sticker)) }
+        val spineStickers = JSONArray()
+        volume.spineStickers.forEach { sticker -> spineStickers.put(stickerToJson(sticker)) }
         val backStickers = JSONArray()
         volume.backStickers.forEach { sticker -> backStickers.put(stickerToJson(sticker)) }
         val insideStickers = JSONArray()
@@ -500,6 +526,7 @@ private fun saveBinder(prefs: SharedPreferences, data: BinderData) {
                 .put("spineBackground", volume.spineBackground)
                 .put("spineImage", volume.spineImage ?: "")
                 .put("spineText", volume.spineText)
+                .put("spineStickers", spineStickers)
                 .put("backBackground", volume.backBackground)
                 .put("backImage", volume.backImage ?: "")
                 .put("backStickers", backStickers)
@@ -654,73 +681,171 @@ private fun PlacedSticker(
     editing: Boolean = false,
     onSelect: (() -> Unit)? = null,
     onChange: ((BinderSticker) -> Unit)? = null,
-    onDelete: (() -> Unit)? = null
+    onDelete: (() -> Unit)? = null,
+    // polígono (em frações da área) onde o DESENHO pode morar:
+    // na lombada, adesivo/foto fica só nela, recortado, sem
+    // vazar pra capa nem pras costas. alcinha e caixinha de
+    // seleção são interface e continuam livres por cima.
+    clipPolygon: List<Offset>? = null
 ) {
     val imported = rememberImportedBitmap(sticker.image)
     val asset = rememberAssetBitmap(sticker.asset)
     val bitmap = imported ?: asset
     val density = LocalDensity.current
-    val finalSize = (sizeDp * sticker.scale).roundToInt().coerceIn(18, 260)
-    val canEdit = editing && onChange != null && !sticker.locked
-    // posição da alça durante o arrasto, pra girar/redimensionar
-    // pelo ângulo e distância de verdade a partir do centro
-    var handlePos by remember(sticker.x, sticker.y, sticker.scale, sticker.rotation) {
-        mutableStateOf<Offset?>(null)
-    }
-    var dragStartScale by remember { mutableFloatStateOf(sticker.scale) }
+    // gesto macio, do jeitinho do little-place (setupFreeStickerControls):
+    // tocar pra baixo JÁ seleciona, o arrasto segue o deslocamento
+    // total desde o comecinho (initialLeft + delta) com prévia só
+    // local, e guardar de verdade só acontece ao SOLTAR. antes cada
+    // movimentinho chamava onChange -> persistia o json inteiro e,
+    // pior, o pointerInput tinha o sticker como chave: a cada posição
+    // nova o detector de arrasto reiniciava no meio do gesto e pedia
+    // o slop de novo — era isso que deixava tudo duro e difícil.
+    val stickerState = rememberUpdatedState(sticker)
+    val areaState = rememberUpdatedState(areaSize)
+    val onSelectState = rememberUpdatedState(onSelect)
+    val onChangeState = rememberUpdatedState(onChange)
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    var previewRotation by remember { mutableStateOf<Float?>(null) }
+    var previewScale by remember { mutableStateOf<Float?>(null) }
+    var isDragging by remember { mutableStateOf(false) }
+    // medidas do comecinho do gesto de crescer, tiradas uma vez só
+    // (little-place): sem isso a prévia alimenta ela mesma e foge
+    var resizeStartScale by remember { mutableFloatStateOf(1f) }
+    var resizeStartHalfPx by remember { mutableFloatStateOf(1f) }
+    val effectiveScale = previewScale ?: sticker.scale
+    val effectiveRotation = previewRotation ?: sticker.rotation
+    val finalSize = (sizeDp * effectiveScale).roundToInt().coerceIn(18, 260)
+    // área de toque generosa: o dedinho não precisa acertar o desenho
+    val hitSize = finalSize + 28
 
     Box(
-        Modifier.size(finalSize.dp).offset {
+        Modifier.size(hitSize.dp).offset {
+            // hitSize é dp e o offset é px: converte antes de
+            // centralizar, senão o adesivo nasce deslocado do toque
+            val halfPx = (hitSize.dp.toPx() / 2f).roundToInt()
             IntOffset(
-                x = (sticker.x * areaSize.width).roundToInt() - finalSize / 2,
-                y = (sticker.y * areaSize.height).roundToInt() - finalSize / 2
+                x = (sticker.x * areaSize.width).roundToInt() - halfPx +
+                    dragOffset.x.roundToInt(),
+                y = (sticker.y * areaSize.height).roundToInt() - halfPx +
+                    dragOffset.y.roundToInt()
             )
-        }
+        }.pointerInput(editing) {
+            if (!editing) return@pointerInput
+            awaitPointerEventScope {
+                while (true) {
+                    // Main (não Initial): a alcinha, que é filha, consome
+                    // o toque no Initial e o corpo não arrasta junto;
+                    // e o corpo consome antes da superfície colar outro
+                    val down = awaitFirstDown()
+                    down.consume()
+                    // seleciona já no toque pra baixo, igual little-place
+                    onSelectState.value?.invoke()
+                    val start = stickerState.value
+                    val area = areaState.value
+                    var dragging = false
+                    var total = Offset.Zero
+                    var up = false
+                    while (!up) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                            ?: break
+                        if (change.pressed) {
+                            total = change.position - down.position
+                            if (!start.locked && area.width > 0 && area.height > 0 &&
+                                hypot(total.x, total.y) > viewConfiguration.touchSlop
+                            ) {
+                                dragging = true
+                                isDragging = true
+                                // prévia local, presa dentro da superfície
+                                val cx = (start.x + total.x / area.width)
+                                    .coerceIn(0.02f, 0.98f)
+                                val cy = (start.y + total.y / area.height)
+                                    .coerceIn(0.02f, 0.98f)
+                                dragOffset = Offset(
+                                    (cx - start.x) * area.width,
+                                    (cy - start.y) * area.height
+                                )
+                            }
+                            change.consume()
+                        } else {
+                            up = true
+                            change.consume()
+                        }
+                    }
+                    if (dragging && area.width > 0 && area.height > 0) {
+                        // guarda uma vez só, ao soltar (autosave do little-place)
+                        onChangeState.value?.invoke(
+                            start.copy(
+                                x = (start.x + total.x / area.width)
+                                    .coerceIn(0.02f, 0.98f),
+                                y = (start.y + total.y / area.height)
+                                    .coerceIn(0.02f, 0.98f)
+                            )
+                        )
+                    }
+                    dragOffset = Offset.Zero
+                    isDragging = false
+                }
+            }
+        },
+        contentAlignment = Alignment.Center
     ) {
+        // o desenho recortado no polígono (a lombada), sem
+        // recortar alcinha nem caixinha de seleção
+        val artworkClip = if (clipPolygon != null && areaSize.width > 0) {
+            val halfPx = with(density) { finalSize.dp.toPx() } / 2f
+            val centerPx = Offset(
+                sticker.x * areaSize.width + dragOffset.x,
+                sticker.y * areaSize.height + dragOffset.y
+            )
+            GenericShape { _, _ ->
+                clipPolygon.forEachIndexed { i, frac ->
+                    val px = frac.x * areaSize.width - (centerPx.x - halfPx)
+                    val py = frac.y * areaSize.height - (centerPx.y - halfPx)
+                    if (i == 0) moveTo(px, py) else lineTo(px, py)
+                }
+                close()
+            }
+        } else {
+            null
+        }
         Box(
-            Modifier.fillMaxSize()
+            Modifier.size(finalSize.dp)
+                .then(
+                    if (artworkClip != null) Modifier.clip(artworkClip)
+                    else Modifier
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+        Box(
+            Modifier.size(finalSize.dp)
                 .graphicsLayer {
-                    rotationZ = sticker.rotation
-                    scaleX = if (sticker.flipped) -1f else 1f
+                    rotationZ = effectiveRotation
+                    scaleX = (if (sticker.flipped) -1f else 1f) *
+                        (if (isDragging) 1.05f else 1f)
+                    scaleY = if (isDragging) 1.05f else 1f
                 }
                 .then(
-                    if (sticker.border) Modifier
+                    if (sticker.border && !isDragging) Modifier
                         .background(Color.White, RoundedCornerShape(14.dp))
                         .border(3.dp, Color.White, RoundedCornerShape(14.dp))
                         .padding(5.dp)
                     else Modifier
-                )
-                .pointerInput(canEdit, sticker, areaSize) {
-                    if (editing) detectTapGestures { onSelect?.invoke() }
-                }
-                .pointerInput(canEdit, sticker, areaSize) {
-                    if (canEdit) detectDragGestures(
-                        onDragStart = { onSelect?.invoke() },
-                        onDrag = { change, drag ->
-                            change.consume()
-                            if (areaSize.width > 0 && areaSize.height > 0) {
-                                onChange?.invoke(sticker.copy(
-                                    x = (sticker.x + drag.x / areaSize.width)
-                                        .coerceIn(0.02f, 0.98f),
-                                    y = (sticker.y + drag.y / areaSize.height)
-                                        .coerceIn(0.02f, 0.98f)
-                                ))
-                            }
-                        }
-                    )
-                },
+                ),
             contentAlignment = Alignment.Center
         ) {
-            if (sticker.shadow) {
-                // sombrinha: cópia escura e clarinha deslocada
+            // enquanto arrasta, a sombrinha descansa (little-place:
+            // filter caro a cada quadro só faz o celular engasgar)
+            if (sticker.shadow && !isDragging) {
                 Box(Modifier.fillMaxSize().offset(x = 4.dp, y = 5.dp),
                     contentAlignment = Alignment.Center) {
                     if (bitmap != null) Image(
                         bitmap, null, contentScale = ContentScale.Fit,
                         colorFilter = ColorFilter.tint(Color.Black),
                         alpha = 0.22f, modifier = Modifier.fillMaxSize()
-                    ) else if (sticker.image == null && sticker.asset == null) {
-                        EmojiText(sticker.glyph, fontSize = (26 * sticker.scale).sp,
+                    ) else {
+                        EmojiText(sticker.glyph.ifBlank { "𖹭" },
+                            fontSize = (26 * effectiveScale).sp,
                             color = Color.Black.copy(alpha = 0.22f))
                     }
                 }
@@ -728,14 +853,21 @@ private fun PlacedSticker(
             if (bitmap != null) {
                 Image(bitmap, "adesivo colado", contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize())
-            } else if (sticker.image == null && sticker.asset == null) {
-                EmojiText(sticker.glyph, fontSize = (26 * sticker.scale).sp, color = DiaryRose)
+            } else {
+                // sem bitmap (símbolo, ou foto/asset que não decodificou)
+                // mostra o símbolozinho: adesivo colado nunca fica invisível
+                EmojiText(sticker.glyph.ifBlank { "𖹭" },
+                    fontSize = (26 * effectiveScale).sp, color = DiaryRose)
             }
+        }
         }
 
         if (selected && editing) {
-            // caixinha tracejada em volta, igual à referência
-            Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = sticker.rotation }) {
+            // caixinha tracejada em volta do desenho, igual à referência
+            Canvas(
+                Modifier.size(finalSize.dp)
+                    .graphicsLayer { rotationZ = effectiveRotation }
+            ) {
                 drawRoundRect(
                     color = DiaryRose, style = Stroke(
                         width = 2.dp.toPx(),
@@ -747,98 +879,150 @@ private fun PlacedSticker(
             }
             if (sticker.locked) {
                 Box(
-                    Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-10).dp)
-                        .size(26.dp).clip(CircleShape)
+                    Modifier.align(Alignment.Center)
+                        .offset(x = (finalSize / 2 + 8).dp, y = (-(finalSize / 2 + 8)).dp)
+                        .size(32.dp).clip(CircleShape)
                         .background(Color.White, CircleShape)
                         .border(1.5.dp, DiaryRose, CircleShape),
                     contentAlignment = Alignment.Center
-                ) { Text("🔒", fontSize = 12.sp) }
+                ) { Text("🔒", fontSize = 13.sp) }
             } else {
-                // alça de girar, em cima, com fiozinho até a caixinha
-                Box(
-                    Modifier.align(Alignment.TopCenter).offset(y = (-30).dp)
-                        .size(28.dp).clip(CircleShape)
-                        .background(Color.White, CircleShape)
-                        .border(1.5.dp, DiaryRose, CircleShape)
-                        .pointerInput(sticker, areaSize) {
-                            detectDragGestures(
-                                onDragStart = {
-                                    handlePos = Offset(
-                                        sticker.x * areaSize.width,
-                                        sticker.y * areaSize.height -
-                                            with(density) { (finalSize / 2 + 16).dp.toPx() }
-                                    )
-                                },
-                                onDragEnd = { handlePos = null },
-                                onDragCancel = { handlePos = null },
-                                onDrag = { change, drag ->
-                                    change.consume()
-                                    val center = Offset(
-                                        sticker.x * areaSize.width,
-                                        sticker.y * areaSize.height
-                                    )
-                                    val pos = (handlePos ?: center) + drag
-                                    handlePos = pos
-                                    val angle = Math.toDegrees(
-                                        atan2((pos.y - center.y).toDouble(),
-                                            (pos.x - center.x).toDouble())
-                                    ).toFloat() + 90f
-                                    onChange?.invoke(sticker.copy(rotation = angle))
-                                }
+                // alça de girar, em cima: alvo de toque de 44dp,
+                // girando pelo ângulo de verdade a partir do centro,
+                // com prévia local e guardando só ao soltar
+                StickerHandle(
+                    modifier = Modifier.align(Alignment.Center)
+                        .offset(y = (-(finalSize / 2 + 26)).dp),
+                    onMove = { total ->
+                        val start = stickerState.value
+                        val area = areaState.value
+                        val center = Offset(
+                            start.x * area.width, start.y * area.height
+                        )
+                        val handleStart = Offset(
+                            center.x,
+                            center.y - with(density) {
+                                (finalSize / 2 + 26).dp.toPx()
+                            }
+                        )
+                        val pos = handleStart + total
+                        previewRotation = Math.toDegrees(
+                            atan2(
+                                (pos.y - center.y).toDouble(),
+                                (pos.x - center.x).toDouble()
                             )
-                        },
-                    contentAlignment = Alignment.Center
-                ) { Text("↻", color = DiaryRose, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
-                // X de apagar, no canto de cima
+                        ).toFloat() + 90f
+                    },
+                    onEnd = {
+                        previewRotation?.let { angle ->
+                            onChangeState.value?.invoke(
+                                stickerState.value.copy(rotation = angle)
+                            )
+                        }
+                        previewRotation = null
+                    }
+                ) { Text("↻", color = DiaryRose, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                // X de apagar, no canto de cima, com alvo generoso
                 Box(
-                    Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-12).dp)
-                        .size(28.dp).clip(CircleShape)
-                        .background(Color(0xFFF06292), CircleShape)
+                    Modifier.align(Alignment.Center)
+                        .offset(x = (finalSize / 2 + 10).dp, y = (-(finalSize / 2 + 10)).dp)
+                        .size(44.dp)
                         .clickable { onDelete?.invoke() },
                     contentAlignment = Alignment.Center
-                ) { Text("×", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                ) {
+                    Box(
+                        Modifier.size(30.dp).clip(CircleShape)
+                            .background(Color(0xFFF06292), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("×", color = Color.White, fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold)
+                    }
+                }
                 // alça de redimensionar, no canto de baixo
-                Box(
-                    Modifier.align(Alignment.BottomEnd).offset(x = 12.dp, y = 12.dp)
-                        .size(28.dp).clip(CircleShape)
-                        .background(Color.White, CircleShape)
-                        .border(1.5.dp, DiaryRose, CircleShape)
-                        .pointerInput(sticker, areaSize) {
-                            detectDragGestures(
-                                onDragStart = {
-                                    dragStartScale = sticker.scale
-                                    handlePos = Offset(
-                                        sticker.x * areaSize.width +
-                                            with(density) { (finalSize / 2).dp.toPx() },
-                                        sticker.y * areaSize.height +
-                                            with(density) { (finalSize / 2).dp.toPx() }
-                                    )
-                                },
-                                onDragEnd = { handlePos = null },
-                                onDragCancel = { handlePos = null },
-                                onDrag = { change, drag ->
-                                    change.consume()
-                                    val center = Offset(
-                                        sticker.x * areaSize.width,
-                                        sticker.y * areaSize.height
-                                    )
-                                    val startDist = with(density) {
-                                        (sizeDp * dragStartScale / 2).dp.toPx() * 1.4142f
-                                    }.coerceAtLeast(1f)
-                                    val pos = (handlePos ?: center) + drag
-                                    handlePos = pos
-                                    val dist = hypot(pos.x - center.x, pos.y - center.y)
-                                    onChange?.invoke(sticker.copy(
-                                        scale = (dragStartScale * dist / startDist)
-                                            .coerceIn(0.35f, 4f)
-                                    ))
-                                }
+                StickerHandle(
+                    modifier = Modifier.align(Alignment.Center)
+                        .offset(x = (finalSize / 2 + 10).dp, y = (finalSize / 2 + 10).dp),
+                    onMove = { total ->
+                        val start = stickerState.value
+                        val area = areaState.value
+                        if (previewScale == null) {
+                            resizeStartScale = start.scale
+                            resizeStartHalfPx = with(density) {
+                                ((sizeDp * start.scale).roundToInt()
+                                    .coerceIn(18, 260) / 2).dp.toPx()
+                            }
+                        }
+                        val center = Offset(
+                            start.x * area.width, start.y * area.height
+                        )
+                        val halfPx = resizeStartHalfPx
+                        val corner = Offset(center.x + halfPx, center.y + halfPx)
+                        val startDist = hypot(halfPx, halfPx).coerceAtLeast(1f)
+                        val pos = corner + total
+                        val dist = hypot(pos.x - center.x, pos.y - center.y)
+                        previewScale = (resizeStartScale * dist / startDist)
+                            .coerceIn(0.35f, 4f)
+                    },
+                    onEnd = {
+                        previewScale?.let { scale ->
+                            onChangeState.value?.invoke(
+                                stickerState.value.copy(scale = scale)
                             )
-                        },
-                    contentAlignment = Alignment.Center
-                ) { Text("⤡", color = DiaryRose, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                        }
+                        previewScale = null
+                    }
+                ) { Text("⤡", color = DiaryRose, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
             }
         }
+    }
+}
+
+/**
+ * uma alcinha do adesivo selecionado: alvo de toque de 44dp com
+ * o circulozinho de 30dp no meio, arrasto pelo deslocamento total
+ * desde o toque (little-place) e compromisso só ao soltar.
+ */
+@Composable
+private fun StickerHandle(
+    modifier: Modifier = Modifier,
+    onMove: (Offset) -> Unit,
+    onEnd: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val onMoveState = rememberUpdatedState(onMove)
+    val onEndState = rememberUpdatedState(onEnd)
+    Box(
+        modifier.size(44.dp).pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val down = awaitFirstDown(pass = PointerEventPass.Initial)
+                    down.consume()
+                    var up = false
+                    while (!up) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                            ?: break
+                        if (change.pressed) {
+                            onMoveState.value(change.position - down.position)
+                            change.consume()
+                        } else {
+                            up = true
+                            change.consume()
+                        }
+                    }
+                    onEndState.value()
+                }
+            }
+        },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier.size(30.dp).clip(CircleShape)
+                .background(Color.White, CircleShape)
+                .border(1.5.dp, DiaryRose, CircleShape),
+            contentAlignment = Alignment.Center
+        ) { content() }
     }
 }
 
@@ -965,7 +1149,9 @@ private fun StickerPalette(
     onEraseToggle: () -> Unit,
     onImport: () -> Unit,
     onRemoveImported: (String) -> Unit,
-    hint: String
+    hint: String,
+    modifier: Modifier = Modifier,
+    inDrawer: Boolean = false
 ) {
     // categorias: símbolos, as antigas por tema e a galeria dela
     val tabs = buildList {
@@ -977,8 +1163,8 @@ private fun StickerPalette(
     val safeTab = tabIndex.coerceIn(tabs.indices)
     val galleryTab = tabs.lastIndex
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        GridSectionTitle("adesivinhos", tabs.sumOf { it.second })
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!inDrawer) GridSectionTitle("adesivinhos", tabs.sumOf { it.second })
         // categorias em grade: 3 abinhas por fileira, sem rolar de lado
         tabs.chunked(3).forEach { rowTabs ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1002,6 +1188,13 @@ private fun StickerPalette(
         }
 
         GridSectionTitle(tabs[safeTab].first, tabs[safeTab].second)
+        // na gavetinha a grade rola dentro dela (categorias e
+        // botões ficam parados); fora dela, tudo na rolagem da tela
+        Column(
+            if (inDrawer) Modifier.weight(1f).verticalScroll(rememberScrollState())
+            else Modifier,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
         when {
             safeTab == 0 -> stickerPalette.chunked(4).forEach { rowGlyphs ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1091,6 +1284,7 @@ private fun StickerPalette(
             }
         }
 
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 "+ importar da galeria",
@@ -1114,6 +1308,147 @@ private fun StickerPalette(
             )
         }
         Text(hint, color = DiaryMuted, fontSize = 11.sp)
+    }
+}
+
+
+/**
+ * posição da gavetinha: grudada embaixo da JANELA (não do
+ * conteúdo que rola), pra ela ficar na tela enquanto o binder
+ * rola por cima dela. [alignEnd] é pro botãozinho flutuante.
+ */
+private class BottomWindowPositionProvider(
+    private val bottomMarginPx: Int,
+    private val endMarginPx: Int = 0,
+    private val alignEnd: Boolean = false
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        popupContentSize: IntSize
+    ): IntOffset = IntOffset(
+        x = if (alignEnd) {
+            (windowSize.width - popupContentSize.width - endMarginPx).coerceAtLeast(0)
+        } else {
+            0
+        },
+        y = (windowSize.height - popupContentSize.height - bottomMarginPx)
+            .coerceAtLeast(0)
+    )
+}
+
+/** botãozinho que abre a gavetinha, no lugar onde a paleta morava. */
+@Composable
+private fun StickerDrawerTrigger(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        color = DiaryBrown, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        textAlign = TextAlign.Center, maxLines = 1,
+        modifier = Modifier.fillMaxWidth().clip(CircleShape)
+            .background(DiaryRoseSoft, CircleShape)
+            .border(1.dp, DiaryRose, CircleShape)
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    )
+}
+
+/**
+ * a gavetinha de adesivinhos ✿ painel inferior sobreposto que
+ * abre e FICA na tela: o binder continua visível (e tocável)
+ * acima dela, a grade rola dentro do painel, colar não fecha
+ * nada e o × fecha fácil. é um Popup não-modal de propósito:
+ * toque fora dele (no binder) passa pra página, em vez de
+ * fechar a gaveta — é assim que ela cola sem subir e descer.
+ */
+@Composable
+private fun StickerDrawerPanel(
+    title: String,
+    onClose: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val density = LocalDensity.current
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val panelHeight = (screenHeightDp * 0.54f).dp.coerceIn(340.dp, 520.dp)
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    Popup(
+        popupPositionProvider = BottomWindowPositionProvider(bottomMarginPx = 0),
+        properties = PopupProperties(
+            focusable = false,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false
+        )
+    ) {
+        AnimatedVisibility(
+            visible = shown,
+            enter = slideInVertically(initialOffsetY = { it }) + fadeIn()
+        ) {
+            val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            Column(
+                Modifier.fillMaxWidth().height(panelHeight)
+                    .shadow(18.dp, shape).clip(shape)
+                    .background(Color.White, shape)
+                    .border(1.dp, DiaryLine, shape)
+                    .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // a alcinha da gaveta
+                Box(
+                    Modifier.align(Alignment.CenterHorizontally)
+                        .width(44.dp).height(5.dp).clip(CircleShape)
+                        .background(DiaryLine, CircleShape)
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(title, color = DiaryBrown, fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        modifier = Modifier.weight(1f))
+                    Text(
+                        "fechar ×",
+                        color = DiaryMuted, fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        modifier = Modifier.clip(CircleShape)
+                            .background(DiaryRoseSoft, CircleShape)
+                            .clickable { onClose() }
+                            .padding(horizontal = 13.dp, vertical = 8.dp)
+                    )
+                }
+                Box(Modifier.weight(1f)) { content() }
+            }
+        }
+    }
+}
+
+/** o botãozinho flutuante que chama a gavetinha de volta. */
+@Composable
+private fun StickerDrawerFab(onClick: () -> Unit) {
+    val density = LocalDensity.current
+    Popup(
+        popupPositionProvider = BottomWindowPositionProvider(
+            // acima da barrinha de abas, no cantinho direito
+            bottomMarginPx = with(density) { 104.dp.roundToPx() },
+            endMarginPx = with(density) { 18.dp.roundToPx() },
+            alignEnd = true
+        ),
+        properties = PopupProperties(
+            focusable = false,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false
+        )
+    ) {
+        Text(
+            "✿ adesivinhos",
+            color = Color.White, fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold, maxLines = 1,
+            modifier = Modifier.shadow(10.dp, CircleShape).clip(CircleShape)
+                .background(DiaryRose, CircleShape)
+                .clickable { onClick() }
+                .padding(horizontal = 18.dp, vertical = 13.dp)
+        )
     }
 }
 
@@ -1615,9 +1950,14 @@ private fun BinderVolume.insideBg(): Int =
 @Composable
 private fun BinderSpineStrip(volume: BinderVolume, modifier: Modifier = Modifier) {
     val spineBitmap = rememberImportedBitmap(volume.spineImage)
+    var stripSize by remember { mutableStateOf(IntSize.Zero) }
     Box(
         modifier.width(34.dp).fillMaxHeight()
-            .pageBackground(volume.spineBg()),
+            // foto e adesivo da lombada moram SÓ na lombada:
+            // recorta na faixa, sem vazar pra capa nem pras costas
+            .clip(RectangleShape)
+            .pageBackground(volume.spineBg())
+            .onSizeChanged { stripSize = it },
         contentAlignment = Alignment.Center
     ) {
         if (spineBitmap != null) {
@@ -1648,6 +1988,352 @@ private fun BinderSpineStrip(volume: BinderVolume, modifier: Modifier = Modifier
                 modifier = Modifier.offset(x = 7.dp).width(240.dp)
                     .graphicsLayer { rotationZ = -90f }
             )
+        }
+        // os adesivinhos da lombada aparecem na beirinha também
+        volume.spineStickers.forEach { sticker ->
+            PlacedSticker(
+                sticker, stripSize, sizeDp = 30,
+                clipPolygon = listOf(
+                    Offset(0f, 0f), Offset(1f, 0f),
+                    Offset(1f, 1f), Offset(0f, 1f)
+                )
+            )
+        }
+    }
+}
+
+/**
+ * projeta um cantinho da caixinha do binder em dp, do mesmo
+ * jeitinho que o Volume3dFaces projeta em px (câmera a
+ * VolumeCameraFactor * 72 dp): serve pra colar a superfície
+ * editável da lombada exatamente em cima da face dela na
+ * caixinha 3D, sem degrau e sem vazar pra capa.
+ */
+private fun spineProjectDp(
+    x: Float, y: Float, z: Float, spinDeg: Float, tiltDeg: Float
+): Offset {
+    val th = Math.toRadians(spinDeg.toDouble())
+    val ph = Math.toRadians(tiltDeg.toDouble())
+    val x1 = x * cos(th).toFloat() + z * sin(th).toFloat()
+    val z1 = -x * sin(th).toFloat() + z * cos(th).toFloat()
+    val y2 = y * cos(ph).toFloat() - z1 * sin(ph).toFloat()
+    val z2 = y * sin(ph).toFloat() + z1 * cos(ph).toFloat()
+    val cam = VolumeCameraFactor * 72f
+    val s = cam / (cam - z2)
+    return Offset(x1 * s, y2 * s)
+}
+
+/**
+ * a lombada 3D de verdade, pra personalizar vendo direito: a
+ * caixinha grossa do binder estacionada de ladinho (o mesmo
+ * Volume3dFaces do giro 360, com sombra no chão, topo de
+ * páginas listrado e faces laterais), a capa espiando de um
+ * lado, o blocão de páginas do outro, e a face da lombada
+ * grandona no meio — fundo/foto, textinho vertical e
+ * adesivinhos editáveis nela, tudo recortado só nela, sem
+ * vazar pra capa nem pras costas.
+ */
+@Composable
+private fun BinderSpinePreview(
+    volume: BinderVolume,
+    volumeNumber: Int = 1,
+    modifier: Modifier = Modifier,
+    editing: Boolean = false,
+    onStickerTap: (Float, Float) -> Unit = { _, _ -> },
+    selectedStickerIndex: Int? = null,
+    onStickerSelect: (Int) -> Unit = {},
+    onStickerChange: (Int, BinderSticker) -> Unit = { _, _ -> },
+    onStickerDelete: (Int) -> Unit = {}
+) {
+    val spineBitmap = rememberImportedBitmap(volume.spineImage)
+    val density = LocalDensity.current
+    var bandSize by remember { mutableStateOf(IntSize.Zero) }
+    // o binder de ladinho: giro estacionado mostrando a face
+    // da lombada, câmera olhando um pouquinho de cima pra
+    // aparecer o topo de páginas
+    val spin = 61f
+    val tilt = -7f
+    BoxWithConstraints(modifier) {
+        // escala com a tela, sem ficar gigante nem sumir
+        val scene = (maxWidth.value / 360f).coerceIn(0.82f, 1.12f)
+        val binderW = 232f * scene
+        val binderH = binderW / 0.79f
+        // grossura de mentirinha, maior que a do giro: é um
+        // zoom na lombada pra ela editar vendo direito
+        val thickness = 142f * scene
+        val hw = binderW / 2f
+        val hh = binderH / 2f
+        val ht = thickness / 2f
+        // os quatro cantinhos da face da lombada, projetados
+        // igualzinho ao Volume3dFaces: atrás em cima, frente
+        // em cima, frente embaixo, atrás embaixo
+        val quad = listOf(
+            spineProjectDp(-hw, -hh, -ht, spin, tilt),
+            spineProjectDp(-hw, -hh, ht, spin, tilt),
+            spineProjectDp(-hw, hh, ht, spin, tilt),
+            spineProjectDp(-hw, hh, -ht, spin, tilt)
+        )
+        val quadLeft = quad.minOf { it.x }
+        val quadTop = quad.minOf { it.y }
+        val quadW = quad.maxOf { it.x } - quadLeft
+        val quadH = quad.maxOf { it.y } - quadTop
+        // o recorte da lombada: o quadrilátero da face dela,
+        // com cantinhos arredondados igual à capa
+        val quadShape = remember(quadW, quadH) {
+            GenericShape { size, _ ->
+                val pts = quad.map {
+                    Offset(
+                        (it.x - quadLeft) / quadW * size.width,
+                        (it.y - quadTop) / quadH * size.height
+                    )
+                }
+                val r = size.width * 0.12f
+                moveTo(pts[0].x + r, pts[0].y)
+                lineTo(pts[1].x - r, pts[1].y)
+                quadraticBezierTo(pts[1].x, pts[1].y, pts[1].x, pts[1].y + r)
+                lineTo(pts[2].x, pts[2].y - r)
+                quadraticBezierTo(pts[2].x, pts[2].y, pts[2].x - r, pts[2].y)
+                lineTo(pts[3].x + r, pts[3].y)
+                quadraticBezierTo(pts[3].x, pts[3].y, pts[3].x, pts[3].y - r)
+                lineTo(pts[0].x, pts[0].y + r)
+                quadraticBezierTo(pts[0].x, pts[0].y, pts[0].x + r, pts[0].y)
+                close()
+            }
+        }
+        val spineFaceColor = androidx.compose.ui.graphics.lerp(
+            pageBackgrounds[volume.spineBg()].base, DiaryRose, 0.45f
+        )
+        Box(
+            Modifier.size(binderW.dp, binderH.dp)
+                .align(Alignment.Center)
+                // a cena é assimétrica (páginas de um lado,
+                // capa do outro): desloca pra caber inteira
+                .offset(x = 20.dp, y = 8.dp)
+        ) {
+            // a caixinha grossa: sombra, topo de páginas, faces
+            Volume3dFaces(
+                spinDeg = spin,
+                tiltDeg = tilt,
+                thicknessDp = thickness,
+                leftColor = spineFaceColor,
+                rightColor = Color(0xFFFFF6E8),
+                topColor = Color(0xFFFFF6E8),
+                bottomColor = Color(0xFFF0DFC8),
+                rightStriped = true,
+                topStriped = true,
+                cornerRadiusDp = 22f * scene,
+                modifier = Modifier.matchParentSize()
+            )
+            // o blocão de páginas espiando do outro lado da
+            // lombada, recuando pra trás igual binder entreaberto
+            val pagesW = 80f * scene
+            val pagesH = binderH * 1.16f
+            Box(
+                Modifier.size(pagesW.dp, pagesH.dp)
+                    .offset(
+                        x = (hw + quad[0].x - pagesW + 7f * scene).dp,
+                        y = ((binderH - pagesH) / 2f + 4f * scene).dp
+                    )
+                    .graphicsLayer {
+                        rotationY = -56f
+                        rotationX = tilt
+                        transformOrigin = TransformOrigin(1f, 0.5f)
+                        cameraDistance = VolumeCameraFactor * density.density
+                    }
+                    .shadow(5.dp, RoundedCornerShape(
+                        topStart = 16.dp, bottomStart = 16.dp,
+                        topEnd = 4.dp, bottomEnd = 4.dp))
+                    .clip(RoundedCornerShape(
+                        topStart = 16.dp, bottomStart = 16.dp,
+                        topEnd = 4.dp, bottomEnd = 4.dp))
+                    .background(Color(0xFFFFF6E8))
+                    .border(1.dp, DiaryLine, RoundedCornerShape(
+                        topStart = 16.dp, bottomStart = 16.dp,
+                        topEnd = 4.dp, bottomEnd = 4.dp))
+            ) {
+                // a contracapa na beirinha de fora
+                Box(
+                    Modifier.align(Alignment.CenterStart).fillMaxHeight()
+                        .width((13f * scene).dp)
+                        .pageBackground(volume.backBg())
+                )
+                Column(
+                    Modifier.fillMaxSize()
+                        .padding(start = (20f * scene).dp, end = 8.dp,
+                            top = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    repeat(11) {
+                        Box(
+                            Modifier.fillMaxWidth().height(2.dp)
+                                .background(DiaryLine.copy(alpha = 0.55f))
+                        )
+                    }
+                }
+                Box(
+                    Modifier.matchParentSize().background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color.Black.copy(alpha = 0.14f),
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.20f)
+                            )
+                        )
+                    )
+                )
+            }
+            // a capa espiando do lado de cá, na frente da
+            // caixinha, com o mesmo giro e deslocamento do 360
+            Box(
+                Modifier.matchParentSize().graphicsLayer {
+                    rotationY = spin
+                    rotationX = tilt
+                    val faceOff = volumeFaceOffsetPx(
+                        spin, tilt, thickness, density.density, false
+                    )
+                    translationX = faceOff.x
+                    translationY = faceOff.y
+                    cameraDistance = VolumeCameraFactor * density.density
+                }
+            ) {
+                BinderCover(
+                    volume = volume,
+                    volumeNumber = volumeNumber,
+                    editing = false,
+                    onTap = {},
+                    onStickerTap = { _, _ -> }
+                )
+            }
+            // a face da lombada, editável e recortada só nela:
+            // foto, fundo e adesivo não vazam pra capa nem
+            // pras costas
+            Box(
+                Modifier.size(quadW.dp, quadH.dp)
+                    .offset(
+                        x = (hw + quadLeft).dp,
+                        y = (hh + quadTop).dp
+                    )
+                    .clip(quadShape)
+                    .pageBackground(volume.spineBg())
+                    .border(1.dp, DiaryLine, quadShape)
+                    .onSizeChanged { bandSize = it }
+                    .pointerInput(editing) {
+                        if (editing) {
+                            detectTapGestures { offset ->
+                                val fx = if (size.width > 0) {
+                                    offset.x / size.width
+                                } else {
+                                    0.5f
+                                }
+                                val fy = if (size.height > 0) {
+                                    offset.y / size.height
+                                } else {
+                                    0.5f
+                                }
+                                onStickerTap(
+                                    fx.coerceIn(0.05f, 0.95f),
+                                    fy.coerceIn(0.03f, 0.97f)
+                                )
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                if (spineBitmap != null) {
+                    Image(
+                        bitmap = spineBitmap,
+                        contentDescription = "foto da lombada",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize()
+                    )
+                    Box(
+                        Modifier.matchParentSize()
+                            .background(Color.White.copy(alpha = 0.30f))
+                    )
+                }
+                Box(
+                    Modifier.matchParentSize()
+                        .background(DiaryRose.copy(alpha = 0.16f))
+                )
+                // luz na face: brilhinho perto da capa, sombra
+                // recuando pras costas, pra ler como volume
+                Box(
+                    Modifier.matchParentSize().background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color.Black.copy(alpha = 0.20f),
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.22f),
+                                Color.Black.copy(alpha = 0.10f)
+                            )
+                        )
+                    )
+                )
+                val label = volume.spineText.ifBlank { volume.title }
+                if (label.isNotBlank()) {
+                    Text(
+                        label,
+                        color = DiaryBrown,
+                        fontSize = (17f * scene).sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(quadH.dp)
+                            .graphicsLayer { rotationZ = -90f }
+                    )
+                }
+            }
+            // os adesivinhos por cima da face, com o desenho
+            // recortado no quadrilátero da lombada: moram só
+            // nela, sem vazar pra capa nem pras costas (as
+            // alcinhas, que são interface, ficam livres)
+            Box(
+                Modifier.size(quadW.dp, quadH.dp)
+                    .offset(
+                        x = (hw + quadLeft).dp,
+                        y = (hh + quadTop).dp
+                    )
+            ) {
+                val quadFractions = quad.map {
+                    Offset(
+                        (it.x - quadLeft) / quadW,
+                        (it.y - quadTop) / quadH
+                    )
+                }
+                volume.spineStickers.forEachIndexed { i, sticker ->
+                    PlacedSticker(sticker, bandSize,
+                        sizeDp = (54f * scene).roundToInt(),
+                        selected = selectedStickerIndex == i,
+                        editing = editing,
+                        onSelect = { onStickerSelect(i) },
+                        onChange = { onStickerChange(i, it) },
+                        onDelete = { onStickerDelete(i) },
+                        clipPolygon = quadFractions)
+                }
+            }
+            // luz e brilho na capa conforme o ângulo, igual ao giro
+            Volume3dFaces(
+                spinDeg = spin,
+                tiltDeg = tilt,
+                thicknessDp = thickness,
+                leftColor = spineFaceColor,
+                rightColor = Color(0xFFFFF6E8),
+                topColor = Color(0xFFFFF6E8),
+                bottomColor = Color(0xFFF0DFC8),
+                overlayShading = true,
+                cornerRadiusDp = 22f * scene,
+                modifier = Modifier.matchParentSize()
+            )
+            // o chaveirinho pendurado no topo da lombada
+            volume.keychain?.let { charm ->
+                BinderKeychain(
+                    charm = charm,
+                    modifier = Modifier.offset(
+                        x = (hw + (quad[0].x + quad[1].x) / 2f - 46f).dp,
+                        y = (hh + quadTop - 4f).dp
+                    )
+                )
+            }
         }
     }
 }
@@ -1816,12 +2502,9 @@ private fun BinderInsideCover(
                 volume.title, color = DiaryBrown, fontSize = 22.sp,
                 fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center
             )
-            Text("verso da capa ✿", color = DiaryMuted, fontSize = 12.sp,
-                textAlign = TextAlign.Center)
         }
-        Text(
-            if (editing) "toca pra colar · toca num adesivo pra tirar"
-            else "isso é o verso da capa, não uma folha · setinha pra página 1 𖹭",
+        if (editing) Text(
+            "toca pra colar · toca num adesivo pra tirar",
             color = DiaryMuted,
             fontSize = 11.sp,
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -1933,12 +2616,12 @@ private fun BinderCover(
  * animação revela antes de entregar a página de verdade.
  */
 @Composable
-private fun BinderPagePreview(page: BinderPage) {
+private fun BinderPagePreview(page: BinderPage, modifier: Modifier = Modifier) {
     var pageSize by remember { mutableStateOf(IntSize.Zero) }
     val backgroundBitmap = rememberImportedBitmap(page.backgroundImage)
     val shape = RoundedCornerShape(22.dp)
     Box(
-        Modifier.fillMaxWidth().clip(shape).pageBackground(page.background)
+        modifier.fillMaxWidth().clip(shape).pageBackground(page.background)
             .border(1.dp, DiaryLine, shape)
             .onSizeChanged { pageSize = it }
     ) {
@@ -2106,14 +2789,26 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
     val binderSpin = remember { Animatable(0f) }
     var binderTiltExtra by remember { mutableFloatStateOf(0f) }
     var personalizeTab by remember { mutableIntStateOf(0) }
+    // a parte que a prévia tá mostrando agora: ao trocar de
+    // abinha, o binder gira e só troca de superfície quando tá
+    // de ladinho (perfil), aí pousa na parte nova pra editar
+    var displayedPersonalizeTab by remember { mutableIntStateOf(0) }
+    val personalizeSpin = remember { Animatable(0f) }
+    var personalizeSpinJob by remember { mutableStateOf<Job?>(null) }
     var selSurface by remember { mutableStateOf<String?>(null) }
     var replacingSticker by remember { mutableStateOf(false) }
     var selIndex by remember { mutableStateOf<Int?>(null) }
     var editZoom by remember { mutableFloatStateOf(1f) }
     var showingBinder by remember { mutableStateOf(false) }
     var showStep by remember { mutableIntStateOf(-1) }
+    var showAuto by remember { mutableStateOf(false) }
     val showAnim = remember { Animatable(0f) }
+    // a viradinha de cada página no mostrar binder
+    val showFlip = remember { Animatable(0f) }
     var cardFilter by remember { mutableStateOf("livres") }
+    // a gavetinha de adesivinhos: painel inferior que fica na tela
+    var stickerDrawerOpen by remember { mutableStateOf(false) }
+    var stickerDrawerTab by remember { mutableStateOf("adesivinhos") }
     // a viradinha 3D ao trocar de página nas setinhas
     val pageFlip = remember { Animatable(0f) }
     var pageFlipDirection by remember { mutableIntStateOf(0) }
@@ -2177,9 +2872,12 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
         editingCover = false
         coverOpen = false
         showingInside = false
+        personalizeSpinJob?.cancel()
+        displayedPersonalizeTab = 0
         scope.launch {
             coverProgress.snapTo(0f)
             binderSpin.snapTo(0f)
+            personalizeSpin.snapTo(0f)
         }
     }
 
@@ -2214,12 +2912,129 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
         }
     }
 
+    /** mostrar binder: capa abrindo e folheando página a página. */
+    fun startShowingBinder() {
+        editingCover = false
+        stickerDrawerOpen = false
+        pickingSlot = null
+        showingBinder = true
+        showStep = -1
+        showAuto = true
+        scope.launch {
+            showAnim.snapTo(0f)
+            showFlip.snapTo(0f)
+            showAnim.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
+            if (showingBinder) showStep = 0
+        }
+    }
+
+    /**
+     * escolheu uma parte no personalizar: o binder GIRA até ela
+     * (capa → chaveirinho → lombada → atrás → dentro da capa,
+     * e de volta pelo outro lado), troca de superfície quando
+     * tá de perfil e pousa com molinha. a gavetinha só abre
+     * quando ele chega, pra ela editar vendo a parte certa.
+     */
+    fun selectPersonalizePart(index: Int) {
+        personalizeTab = index
+        selSurface = null; selIndex = null
+        replacingSticker = false
+        stickerDrawerTab = "adesivinhos"
+        personalizeSpinJob?.cancel()
+        if (index == displayedPersonalizeTab) {
+            // já tá nela (ou voltou no meio do giro): pousa de frente
+            personalizeSpinJob = scope.launch {
+                personalizeSpin.animateTo(
+                    0f,
+                    spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                )
+                if (editingCover && personalizeTab == index) {
+                    stickerDrawerOpen = true
+                }
+            }
+            return
+        }
+        stickerDrawerOpen = false
+        // pra frente nas abinhas gira pra um lado, voltando gira
+        // pro outro, igual virar o binder na mão
+        val direction = if (index > displayedPersonalizeTab) -1f else 1f
+        personalizeSpinJob = scope.launch {
+            binderSpin.snapTo(0f)
+            personalizeSpin.snapTo(0f)
+            personalizeSpin.animateTo(
+                88f * direction,
+                tween(340, easing = FastOutSlowInEasing)
+            )
+            // de ladinho, ninguém vê a troca de superfície
+            displayedPersonalizeTab = index
+            personalizeSpin.snapTo(-88f * direction)
+            personalizeSpin.animateTo(
+                0f,
+                spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+            if (editingCover && personalizeTab == index) {
+                stickerDrawerOpen = true
+            }
+        }
+    }
+
+    /** entra no personalizar girando da capa até a última parte. */
+    fun enterPersonalize() {
+        editingCover = true
+        displayedPersonalizeTab = 0
+        selectPersonalizePart(personalizeTab)
+    }
+
+    /** salvar e sair: tudo já persiste a cada toque, aqui confirma. */
+    fun saveAndLeavePersonalize() {
+        persist(data)
+        personalizeSpinJob?.cancel()
+        editingCover = false
+        stickerDrawerOpen = false
+        selSurface = null; selIndex = null
+        replacingSticker = false
+        scope.launch {
+            personalizeSpin.snapTo(0f)
+            binderSpin.snapTo(0f)
+        }
+    }
+
+    // folheando sozinho: verso da capa, depois página a página
+    // (divisórias no meio), até a última; setinha pausa a folheada
+    LaunchedEffect(showingBinder, showAuto, showStep, pages.size) {
+        if (showingBinder && showAuto && showStep in 0 until pages.size) {
+            kotlinx.coroutines.delay(1250)
+            if (showingBinder && showAuto) showStep += 1
+        } else if (showingBinder && showStep >= pages.size) {
+            showAuto = false
+        }
+    }
+    LaunchedEffect(showingBinder, showStep) {
+        if (showingBinder && showStep > 0) {
+            showFlip.snapTo(58f)
+            showFlip.animateTo(
+                0f,
+                spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+        }
+    }
+
     // ---- editor de adesivos: tocar seleciona (caixinha), tocar
     // no vazio cola o da paleta já selecionado; a barrinha mexe
     // em tamanho/giro/espelho. vale pra capa, atrás, dentro,
     // página e divisória, tudo igual.
     fun stickersOf(surface: String): List<BinderSticker> = when (surface) {
         "cover" -> volume.coverStickers
+        "spine" -> volume.spineStickers
         "back" -> volume.backStickers
         "inside" -> volume.insideStickers
         else -> page.stickers
@@ -2227,6 +3042,7 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
     fun setStickers(surface: String, list: List<BinderSticker>) {
         when (surface) {
             "cover" -> updateVolume { it.copy(coverStickers = list) }
+            "spine" -> updateVolume { it.copy(spineStickers = list) }
             "back" -> updateVolume { it.copy(backStickers = list) }
             "inside" -> updateVolume { it.copy(insideStickers = list) }
             else -> updatePage { it.copy(stickers = list) }
@@ -2235,8 +3051,8 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
     fun stickerTap(surface: String, fx: Float, fy: Float) {
         val list = stickersOf(surface)
         val nearIndex = list.indexOfLast { sticker ->
-            abs(sticker.x - fx) < 0.09f * sticker.scale &&
-                abs(sticker.y - fy) < 0.07f * sticker.scale
+            abs(sticker.x - fx) < max(0.11f, 0.09f * sticker.scale) &&
+                abs(sticker.y - fy) < max(0.09f, 0.07f * sticker.scale)
         }
         when {
             erasing && nearIndex >= 0 && !list[nearIndex].locked -> {
@@ -2330,6 +3146,7 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
         val stillUsed = volumes.any { current ->
             current.keychain == "img:$name" ||
                 current.coverStickers.any { it.image == name } ||
+                current.spineStickers.any { it.image == name } ||
                 current.backStickers.any { it.image == name } ||
                 current.insideStickers.any { it.image == name } ||
                 current.pages.any { pg -> pg.stickers.any { it.image == name } }
@@ -2515,7 +3332,17 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
             Text("mostrar binder ✿", color = DiaryBrown, fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold)
             Box(Modifier.fillMaxWidth().aspectRatio(0.82f)) {
-                // o que a capa revela: verso da capa, depois páginas/divisórias
+                // o que a capa revela: verso da capa, depois páginas/divisórias,
+                // cada uma entrando com a viradinha a partir da lombada
+                Box(
+                    Modifier.fillMaxSize().graphicsLayer {
+                        rotationY = showFlip.value
+                        rotationX = -2.5f * abs(showFlip.value) / 58f
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                        cameraDistance = 8.5f * density.density
+                        alpha = 1f - abs(showFlip.value) / 58f * 0.25f
+                    }
+                ) {
                 when {
                     showStep <= 0 -> BinderInsideCover(volume, Modifier.fillMaxSize())
                     else -> {
@@ -2534,8 +3361,9 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                                 if (showPage.dividerTitle.isNotBlank())
                                     Text(showPage.dividerTitle, color = DiaryMuted, fontSize = 15.sp)
                             }
-                        } else BinderPagePreview(showPage)
+                        } else BinderPagePreview(showPage, Modifier.fillMaxSize())
                     }
+                }
                 }
                 if (showStep < 0 || showAnim.value < 1f) Box(
                     Modifier.fillMaxSize().graphicsLayer {
@@ -2558,12 +3386,13 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 DiaryArrow("‹") {
+                    showAuto = false
                     if (showStep > 0) showStep -= 1
                 }
                 Text(
                     when {
                         showStep < 0 -> "abrindo…"
-                        showStep == 0 -> "verso da capa 𖹭"
+                        showStep == 0 -> "𖹭"
                         else -> {
                             val pg = pages[(showStep - 1).coerceIn(pages.indices)]
                             if (pg.isDivider) "divisória ${pg.dividerGroup}"
@@ -2573,28 +3402,31 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                     color = DiaryBrown, fontSize = 13.sp, fontWeight = FontWeight.Medium
                 )
                 DiaryArrow("›") {
+                    showAuto = false
                     if (showStep in 0 until pages.size) showStep += 1
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("folhear sozinho 𖹭", color = Color.White, fontSize = 13.sp,
+                Text(
+                    when {
+                        showAuto -> "pausar a folheada"
+                        showStep >= pages.size -> "folhear de novo 𖹭"
+                        else -> "folhear sozinho 𖹭"
+                    },
+                    color = Color.White, fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(CircleShape).background(DiaryRose, CircleShape)
                         .clickable {
-                            scope.launch {
-                                if (showStep < 0) return@launch
-                                while (showStep < pages.size) {
-                                    kotlinx.coroutines.delay(1100)
-                                    showStep += 1
-                                }
-                            }
+                            if (showStep >= pages.size) showStep = 0
+                            showAuto = !showAuto
                         }
                         .padding(horizontal = 16.dp, vertical = 9.dp))
-                Text("fechar o mostrar ✿", color = DiaryBrown, fontSize = 13.sp,
+                Text("fechar o binder ✿", color = DiaryBrown, fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(CircleShape).background(Color.White, CircleShape)
                         .border(1.dp, DiaryLine, CircleShape)
                         .clickable {
+                            showAuto = false
                             scope.launch {
                                 showStep = -1
                                 showAnim.animateTo(0f, tween(700, easing = FastOutSlowInEasing))
@@ -2610,9 +3442,210 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
             // spring. o gesto mora aqui fora, sem girar junto, pra
             // coordenada não inverter quando ele tá de costas; o
             // chaveirinho consome o arrasto dele e não gira o binder.
+            // as abinhas ficam ACIMA da prévia: tocar numa parte
+            // troca a superfície grandona logo abaixo, na hora
+            if (editingCover) {
+                DiaryCard {
+                    // partes do personalizar em grade: uma de cada vez, sem rolar
+                    GridSectionTitle("o que você quer mexer?")
+                    listOf("capa", "chaveirinho", "lombada", "atrás", "dentro da capa")
+                        .chunked(3).forEach { rowLabels ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                rowLabels.forEach { label ->
+                                    val index = listOf("capa", "chaveirinho", "lombada",
+                                        "atrás", "dentro da capa").indexOf(label)
+                                    val selected = personalizeTab == index
+                                    Text(label, color = if (selected) Color.White else DiaryMuted,
+                                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1, textAlign = TextAlign.Center,
+                                        modifier = Modifier.weight(1f).clip(CircleShape)
+                                            .background(if (selected) DiaryRose else Color.White, CircleShape)
+                                            .border(1.dp, DiaryLine, CircleShape)
+                                            .clickable {
+                                                // o binder gira até a parte
+                                                // escolhida, aí ela edita
+                                                selectPersonalizePart(index)
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 9.dp))
+                                }
+                            }
+                        }
+                    // zoom da área de personalizar + barrinha do selecionado
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("zoom", color = DiaryMuted, fontSize = 11.sp)
+                        listOf("−" to -0.25f, "+" to 0.25f).forEach { (label, delta) ->
+                            Text(label, color = DiaryBrown, fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clip(CircleShape)
+                                    .background(Color.White, CircleShape)
+                                    .border(1.dp, DiaryLine, CircleShape)
+                                    .clickable { editZoom = (editZoom + delta).coerceIn(0.75f, 2.5f) }
+                                    .padding(horizontal = 12.dp, vertical = 5.dp))
+                        }
+                        Text("${(editZoom * 100).roundToInt()}%", color = DiaryMuted, fontSize = 11.sp)
+                        if (editZoom != 1f) Text("voltar", color = DiaryRose, fontSize = 11.sp,
+                            modifier = Modifier.clickable { editZoom = 1f }
+                                .padding(horizontal = 6.dp, vertical = 5.dp))
+                    }
+                    selectedStickerItem()?.let { item ->
+                        StickerEditMenu(
+                            sticker = item,
+                            replacing = replacingSticker,
+                            onFront = { moveSelectedLayer(1) },
+                            onBack = { moveSelectedLayer(-1) },
+                            onShadow = { editSelected { it.copy(shadow = !it.shadow) } },
+                            onBorder = { editSelected { it.copy(border = !it.border) } },
+                            onFlip = { editSelected { it.copy(flipped = !it.flipped) } },
+                            onReplace = {
+                                if (!item.locked) replacingSticker = !replacingSticker
+                            },
+                            onLock = {
+                                editSelected(allowLocked = true) {
+                                    it.copy(locked = !it.locked)
+                                }
+                                replacingSticker = false
+                            },
+                            onDone = {
+                                selSurface = null; selIndex = null
+                                replacingSticker = false
+                            }
+                        )
+                    }
+                }
+            }
+
             // personalizando, o arrasto desliga e o toque cola adesivo.
-            Box(
-                Modifier.onSizeChanged { binderSize = it }
+            // a prévia grandona É a parte escolhida nas abinhas:
+            // capa de frente, chaveirinho, lombada, atrás ou dentro
+            // da capa — trocar de abinha troca a superfície (e onde
+            // o adesivo cola), sem prévia escondida lá embaixo.
+            if (editingCover && displayedPersonalizeTab != 0) {
+                Box(Modifier.fillMaxWidth().aspectRatio(0.79f)) {
+                    Box(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            // o giro até a parte escolhida
+                            rotationY = personalizeSpin.value
+                            rotationX = -3f * abs(personalizeSpin.value) / 88f
+                            val shrink = 1f - abs(personalizeSpin.value) / 88f * 0.04f
+                            scaleX = editZoom * shrink; scaleY = editZoom * shrink
+                            transformOrigin = TransformOrigin(0.5f, 0.5f)
+                            cameraDistance = 7.5f * density.density
+                        }
+                    ) {
+                        when (displayedPersonalizeTab) {
+                            1 -> {
+                                val shape = RoundedCornerShape(22.dp)
+                                Box(
+                                    Modifier.fillMaxSize().shadow(6.dp, shape)
+                                        .clip(shape)
+                                        .pageBackground(volume.coverBackground)
+                                        .border(1.dp, DiaryLine, shape)
+                                ) {
+                                    BinderSpineStrip(
+                                        volume,
+                                        Modifier.align(Alignment.CenterStart)
+                                    )
+                                    val charm = volume.keychain
+                                    if (charm != null) {
+                                        Box(
+                                            Modifier.align(Alignment.TopCenter)
+                                                .padding(top = 18.dp)
+                                                .graphicsLayer {
+                                                    scaleX = 1.65f; scaleY = 1.65f
+                                                    transformOrigin =
+                                                        TransformOrigin(0.5f, 0f)
+                                                }
+                                        ) {
+                                            BinderKeychain(charm = charm)
+                                        }
+                                    } else {
+                                        Text(
+                                            "sem chaveirinho por aqui…\n" +
+                                                "escolhe um na gavetinha ✿",
+                                            color = DiaryMuted, fontSize = 13.sp,
+                                            lineHeight = 19.sp,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.align(Alignment.Center)
+                                                .padding(horizontal = 52.dp)
+                                        )
+                                    }
+                                    Text(
+                                        "arrasta o pingente pra girar · toca pra girinho 𖹭",
+                                        color = DiaryMuted, fontSize = 11.sp,
+                                        modifier = Modifier.align(Alignment.BottomCenter)
+                                            .padding(bottom = 14.dp)
+                                    )
+                                }
+                            }
+                            2 -> BinderSpinePreview(
+                                volume = volume,
+                                volumeNumber = safeVolume + 1,
+                                modifier = Modifier.fillMaxSize(),
+                                editing = true,
+                                onStickerTap = { fx, fy -> stickerTap("spine", fx, fy) },
+                                selectedStickerIndex =
+                                    if (selSurface == "spine") selIndex else null,
+                                onStickerSelect = stickerSelect("spine"),
+                                onStickerChange = stickerChange("spine"),
+                                onStickerDelete = stickerDelete("spine")
+                            )
+                            3 -> BinderBackCover(
+                                volume = volume,
+                                volumeNumber = safeVolume + 1,
+                                modifier = Modifier.fillMaxSize(),
+                                editing = true,
+                                onStickerTap = { fx, fy -> stickerTap("back", fx, fy) },
+                                selectedStickerIndex =
+                                    if (selSurface == "back") selIndex else null,
+                                onStickerSelect = stickerSelect("back"),
+                                onStickerChange = stickerChange("back"),
+                                onStickerDelete = stickerDelete("back")
+                            )
+                            else -> BinderInsideCover(
+                                volume = volume,
+                                modifier = Modifier.fillMaxSize(),
+                                editing = true,
+                                onStickerTap = { fx, fy -> insideStickerTap(fx, fy) },
+                                selectedStickerIndex =
+                                    if (selSurface == "inside") selIndex else null,
+                                onStickerSelect = stickerSelect("inside"),
+                                onStickerChange = stickerChange("inside"),
+                                onStickerDelete = stickerDelete("inside")
+                            )
+                        }
+                    }
+                    // etiquetinha dizendo qual parte tá na prévia
+                    Text(
+                        when (displayedPersonalizeTab) {
+                            1 -> "chaveirinho 𖹭"
+                            2 -> "lombada ✿"
+                            3 -> "atrás do binder ✿"
+                            else -> "dentro da capa 𖹭"
+                        },
+                        color = Color.White, fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        modifier = Modifier.align(Alignment.TopCenter)
+                            .padding(top = 10.dp)
+                            .background(DiaryRose, CircleShape)
+                            .padding(horizontal = 13.dp, vertical = 6.dp)
+                    )
+                }
+            } else Box(
+                Modifier.fillMaxWidth().aspectRatio(0.79f)
+                    .graphicsLayer {
+                        // personalizando, o binder inteiro gira até
+                        // a parte escolhida (a troca é no perfil)
+                        if (editingCover) {
+                            rotationY = personalizeSpin.value
+                            rotationX = -3f * abs(personalizeSpin.value) / 88f
+                            val shrink = 1f - abs(personalizeSpin.value) / 88f * 0.04f
+                            scaleX = shrink; scaleY = shrink
+                            transformOrigin = TransformOrigin(0.5f, 0.5f)
+                            cameraDistance = 7.5f * density.density
+                        }
+                    }
+                    .onSizeChanged { binderSize = it }
                     .pointerInput(editingCover) {
                     if (!editingCover) {
                         var velocity = 0f
@@ -2718,7 +3751,7 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                     modifier = Modifier.matchParentSize()
                 )
                 Box(
-                    Modifier.graphicsLayer {
+                    Modifier.matchParentSize().graphicsLayer {
                         rotationY = spin
                         rotationX = binderTilt
                         // a capa mora na frente da caixinha grossa,
@@ -2738,15 +3771,15 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                 // só dá a altura do binder). fechando a partir
                 // das páginas, quem espia é a página mesmo.
                 if (showingInside) {
-                    Box {
-                        BinderPagePreview(page)
+                    Box(Modifier.matchParentSize()) {
+                        BinderPagePreview(page, Modifier.matchParentSize())
                         BinderInsideCover(
                             volume = volume,
                             modifier = Modifier.matchParentSize()
                         )
                     }
                 } else {
-                    BinderPagePreview(page)
+                    BinderPagePreview(page, Modifier.matchParentSize())
                 }
                 if (showingBack) {
                     BinderBackCover(
@@ -2792,122 +3825,85 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                     modifier = Modifier.matchParentSize()
                 )
                 if (!keychainBehind) spineKeychain()
+                if (editingCover) Text(
+                    "capa 𖹭",
+                    color = Color.White, fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                        .padding(top = 10.dp)
+                        .background(DiaryRose, CircleShape)
+                        .padding(horizontal = 13.dp, vertical = 6.dp)
+                )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // uma fileirinha só, pra não ficar muito botão:
+            // abrir, mostrar e personalizar juntos, do mesmo
+            // tamanho dividindo a largura (sem weight o último
+            // era espremido e virava o retângulo enorme).
+            // personalizando, a fileira vira um botão só:
+            // salvar e sair.
+            if (editingCover) {
                 Text(
-                    "abrir o binder 𖹭",
+                    "salvar 𖹭",
+                    color = Color.White,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.fillMaxWidth().clip(CircleShape)
+                        .background(DiaryRose, CircleShape)
+                        .clickable { saveAndLeavePersonalize() }
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                )
+            } else Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    "abrir 𖹭",
                     color = Color.White,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(CircleShape)
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f).clip(CircleShape)
                         .background(DiaryRose, CircleShape)
                         .clickable {
-                            editingCover = false
+                            stickerDrawerOpen = false
                             openBinder()
                         }
-                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                        .padding(horizontal = 6.dp, vertical = 11.dp)
                 )
                 Text(
-                    "mostrar binder ✿",
-                    color = DiaryBrown, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(CircleShape)
-                        .background(Color.White, CircleShape)
-                        .border(1.dp, DiaryRose, CircleShape)
-                        .clickable {
-                            editingCover = false
-                            showingBinder = true
-                            showStep = -1
-                            scope.launch {
-                                showAnim.snapTo(0f)
-                                showAnim.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
-                                showStep = 0
-                            }
-                        }
-                        .padding(horizontal = 16.dp, vertical = 9.dp)
-                )
-                Text(
-                    if (editingCover) "pronto 𖹭" else "personalizar a capa ✿",
-                    color = if (editingCover) Color.White else DiaryBrown,
+                    "mostrar ✿",
+                    color = DiaryBrown,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(CircleShape)
-                        .background(if (editingCover) DiaryRose else Color.White, CircleShape)
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f).clip(CircleShape)
+                        .background(Color.White, CircleShape)
                         .border(1.dp, DiaryLine, CircleShape)
-                        .clickable {
-                            editingCover = !editingCover
-                            // personalizando, o binder fica de frente
-                            scope.launch { binderSpin.snapTo(0f) }
-                        }
-                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                        .clickable { startShowingBinder() }
+                        .padding(horizontal = 6.dp, vertical = 11.dp)
+                )
+                Text(
+                    "personalizar ✿",
+                    color = DiaryBrown,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f).clip(CircleShape)
+                        .background(Color.White, CircleShape)
+                        .border(1.dp, DiaryLine, CircleShape)
+                        .clickable { enterPersonalize() }
+                        .padding(horizontal = 6.dp, vertical = 11.dp)
                 )
             }
 
             if (editingCover) {
                 DiaryCard {
-                    // partes do personalizar em grade: uma de cada vez, sem rolar
-                    GridSectionTitle("o que você quer mexer?")
-                    listOf("capa", "chaveirinho", "lombada", "atrás", "dentro da capa")
-                        .chunked(3).forEach { rowLabels ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                rowLabels.forEach { label ->
-                                    val index = listOf("capa", "chaveirinho", "lombada",
-                                        "atrás", "dentro da capa").indexOf(label)
-                                    val selected = personalizeTab == index
-                                    Text(label, color = if (selected) Color.White else DiaryMuted,
-                                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1, textAlign = TextAlign.Center,
-                                        modifier = Modifier.weight(1f).clip(CircleShape)
-                                            .background(if (selected) DiaryRose else Color.White, CircleShape)
-                                            .border(1.dp, DiaryLine, CircleShape)
-                                            .clickable { personalizeTab = index; selSurface = null; selIndex = null }
-                                            .padding(horizontal = 8.dp, vertical = 9.dp))
-                                }
-                                repeat(3 - rowLabels.size) { Box(Modifier.weight(1f)) }
-                            }
-                        }
-                    // zoom da área de personalizar + barrinha do selecionado
-                    Row(verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("zoom", color = DiaryMuted, fontSize = 11.sp)
-                        listOf("−" to -0.25f, "+" to 0.25f).forEach { (label, delta) ->
-                            Text(label, color = DiaryBrown, fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.clip(CircleShape)
-                                    .background(Color.White, CircleShape)
-                                    .border(1.dp, DiaryLine, CircleShape)
-                                    .clickable { editZoom = (editZoom + delta).coerceIn(0.75f, 2.5f) }
-                                    .padding(horizontal = 12.dp, vertical = 5.dp))
-                        }
-                        Text("${(editZoom * 100).roundToInt()}%", color = DiaryMuted, fontSize = 11.sp)
-                        if (editZoom != 1f) Text("voltar", color = DiaryRose, fontSize = 11.sp,
-                            modifier = Modifier.clickable { editZoom = 1f }
-                                .padding(horizontal = 6.dp, vertical = 5.dp))
-                    }
-                    selectedStickerItem()?.let { item ->
-                        StickerEditMenu(
-                            sticker = item,
-                            replacing = replacingSticker,
-                            onFront = { moveSelectedLayer(1) },
-                            onBack = { moveSelectedLayer(-1) },
-                            onShadow = { editSelected { it.copy(shadow = !it.shadow) } },
-                            onBorder = { editSelected { it.copy(border = !it.border) } },
-                            onFlip = { editSelected { it.copy(flipped = !it.flipped) } },
-                            onReplace = {
-                                if (!item.locked) replacingSticker = !replacingSticker
-                            },
-                            onLock = {
-                                editSelected(allowLocked = true) {
-                                    it.copy(locked = !it.locked)
-                                }
-                                replacingSticker = false
-                            },
-                            onDone = {
-                                selSurface = null; selIndex = null
-                                replacingSticker = false
-                            }
-                        )
-                    }
                     if (personalizeTab == 0) {
                     Text(
                         "nome do binder (opcional) 𖹭",
@@ -2980,30 +3976,10 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                             "dela, sem moldura redonda 𖹭",
                         color = DiaryMuted, fontSize = 11.sp, lineHeight = 15.sp
                     )
-                    StickerPalette(
-                        selectedSticker = volume.keychain ?: "",
-                        erasing = volume.keychain == null,
-                        importedStickers = data.importedStickers,
-                        onSelect = { chosen ->
-                            updateVolume { it.copy(keychain = chosen) }
-                        },
-                        onEraseToggle = {
-                            updateVolume {
-                                it.copy(
-                                    keychain = if (it.keychain == null) {
-                                        "glyph:${stickerPalette.first()}"
-                                    } else {
-                                        null
-                                    }
-                                )
-                            }
-                        },
-                        onImport = { pickKeychainPhoto() },
-                        onRemoveImported = { name -> removeImported(name) },
-                        hint = "escolhe um adesivinho pra virar pingente" +
-                            (if (data.importedStickers.isNotEmpty())
-                                " · o × tira o importado da paleta" else "")
-                    )
+                    StickerDrawerTrigger("✿ adesivinhos do chaveirinho — abrir a gavetinha") {
+                        stickerDrawerTab = "adesivinhos"
+                        stickerDrawerOpen = true
+                    }
                     Text(
                         "ou um photocard seu de pingente",
                         color = DiaryBrown, fontSize = 13.sp,
@@ -3057,18 +4033,10 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                         color = DiaryBrown, fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     )
-                    StickerPalette(
-                        selectedSticker = selectedSticker,
-                        erasing = erasing,
-                        importedStickers = data.importedStickers,
-                        onSelect = { chosen -> chooseSticker(chosen) },
-                        onEraseToggle = { erasing = !erasing },
-                        onImport = { pickSticker() },
-                        onRemoveImported = { name -> removeImported(name) },
-                        hint = "toca na capa pra colar, toca num adesivo pra tirar" +
-                            (if (data.importedStickers.isNotEmpty())
-                                " · o × tira o importado da paleta" else "")
-                    )
+                    StickerDrawerTrigger("✿ adesivinhos na capa — abrir a gavetinha") {
+                        stickerDrawerTab = "adesivinhos"
+                        stickerDrawerOpen = true
+                    }
                     }
                     if (personalizeTab == 2) {
                     Text(
@@ -3110,6 +4078,10 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                                 Text("voltar pra cor", color = DiaryMuted, fontSize = 12.sp)
                             }
                         }
+                    }
+                    StickerDrawerTrigger("✿ adesivinhos na lombada — abrir a gavetinha") {
+                        stickerDrawerTab = "adesivinhos"
+                        stickerDrawerOpen = true
                     }
                     OutlinedTextField(
                         value = volume.spineText,
@@ -3162,32 +4134,10 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                             }
                         }
                     }
-                    // a prévia de trás, tocável pra colar adesivo
-                    Box(Modifier.fillMaxWidth().height(300.dp).graphicsLayer { scaleX = editZoom; scaleY = editZoom }) {
-                        BinderBackCover(
-                            volume = volume,
-                            volumeNumber = safeVolume + 1,
-                            modifier = Modifier.fillMaxSize(),
-                            editing = true,
-                            onStickerTap = { fx, fy -> stickerTap("back", fx, fy) },
-                            selectedStickerIndex = if (selSurface == "back") selIndex else null,
-                            onStickerSelect = stickerSelect("back"),
-                            onStickerChange = stickerChange("back"),
-                            onStickerDelete = stickerDelete("back")
-                        )
+                    StickerDrawerTrigger("✿ adesivinhos atrás — abrir a gavetinha") {
+                        stickerDrawerTab = "adesivinhos"
+                        stickerDrawerOpen = true
                     }
-                    StickerPalette(
-                        selectedSticker = selectedSticker,
-                        erasing = erasing,
-                        importedStickers = data.importedStickers,
-                        onSelect = { chosen -> chooseSticker(chosen) },
-                        onEraseToggle = { erasing = !erasing },
-                        onImport = { pickSticker() },
-                        onRemoveImported = { name -> removeImported(name) },
-                        hint = "toca atrás pra colar, toca num adesivo pra tirar" +
-                            (if (data.importedStickers.isNotEmpty())
-                                " · o × tira o importado da paleta" else "")
-                    )
                     }
                     if (personalizeTab == 4) {
                     Text(
@@ -3230,31 +4180,10 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                             }
                         }
                     }
-                    // a prévia de dentro, tocável pra colar adesivo
-                    Box(Modifier.fillMaxWidth().height(300.dp).graphicsLayer { scaleX = editZoom; scaleY = editZoom }) {
-                        BinderInsideCover(
-                            volume = volume,
-                            modifier = Modifier.fillMaxSize(),
-                            editing = true,
-                            onStickerTap = { fx, fy -> insideStickerTap(fx, fy) },
-                            selectedStickerIndex = if (selSurface == "inside") selIndex else null,
-                            onStickerSelect = stickerSelect("inside"),
-                            onStickerChange = stickerChange("inside"),
-                            onStickerDelete = stickerDelete("inside")
-                        )
+                    StickerDrawerTrigger("✿ adesivinhos dentro da capa — abrir a gavetinha") {
+                        stickerDrawerTab = "adesivinhos"
+                        stickerDrawerOpen = true
                     }
-                    StickerPalette(
-                        selectedSticker = selectedSticker,
-                        erasing = erasing,
-                        importedStickers = data.importedStickers,
-                        onSelect = { chosen -> chooseSticker(chosen) },
-                        onEraseToggle = { erasing = !erasing },
-                        onImport = { pickSticker() },
-                        onRemoveImported = { name -> removeImported(name) },
-                        hint = "toca dentro da capa pra colar, toca num adesivo pra selecionar" +
-                            (if (data.importedStickers.isNotEmpty())
-                                " · o × tira o importado da paleta" else "")
-                    )
                     // texto do verso da capa: pode tirar de vez
                     Text(
                         if (volume.insideShowText) "tirar o texto de dentro da capa"
@@ -3293,6 +4222,13 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                             .clickable {
                                 mode = candidate
                                 pickingSlot = null
+                                // a aba adesivinhos É a gavetinha:
+                                // abre e fica na tela, cards fecha
+                                stickerDrawerOpen =
+                                    candidate == BinderMode.Stickers
+                                if (stickerDrawerOpen) {
+                                    stickerDrawerTab = "adesivinhos"
+                                }
                             }
                             .padding(horizontal = 16.dp, vertical = 9.dp)
                     )
@@ -3350,19 +4286,10 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                             }
                         )
                     }
-            StickerPalette(
-                selectedSticker = selectedSticker,
-                erasing = erasing,
-                importedStickers = data.importedStickers,
-                onSelect = { chosen -> chooseSticker(chosen) },
-                onEraseToggle = { erasing = !erasing },
-                onImport = { pickSticker() },
-                onRemoveImported = { name -> removeImported(name) },
-                hint = (if (showingInside) "toca dentro da capa pra colar, toca num adesivo pra tirar"
-                    else "toca na página pra colar, toca num adesivo pra tirar") +
-                    (if (data.importedStickers.isNotEmpty())
-                        " · o × tira o importado da paleta" else "")
-            )
+            StickerDrawerTrigger("✿ adesivinhos — abrir a gavetinha aqui embaixo") {
+                stickerDrawerTab = "adesivinhos"
+                stickerDrawerOpen = true
+            }
         }
 
         if (showingInside) {
@@ -3394,11 +4321,6 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 DiaryArrow("‹") { closeBinder() }
-                Text(
-                    "verso da capa 𖹭 a página 1 vem depois",
-                    color = DiaryBrown, fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
-                )
                 DiaryArrow("›") {
                     showingInside = false
                     pageIndex = 0
@@ -3499,8 +4421,12 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
             }
 
             if (mode == BinderMode.Stickers) {
+                // matchParentSize, não fillMaxSize: dentro da rolagem
+                // a altura máxima é infinita e o fillMaxSize colapsava
+                // pra zero — era por isso que tocar na página não
+                // colava adesivo nenhum (a área de toque não existia)
                 Box(
-                    Modifier.fillMaxSize().pointerInput(safeVolume, safeIndex, erasing, selectedSticker, pages) {
+                    Modifier.matchParentSize().pointerInput(safeVolume, safeIndex, erasing, selectedSticker, pages) {
                         detectTapGestures { offset ->
                             val fx = if (size.width > 0) offset.x / size.width else 0.5f
                             val fy = if (size.height > 0) offset.y / size.height else 0.5f
@@ -3792,8 +4718,208 @@ internal fun DecorativeBinder(prefs: SharedPreferences, collection: Map<String, 
         }
         }
     }
-}
 
+    // ── a gavetinha de adesivinhos, por cima de tudo e fixa embaixo ──
+    // o contexto diz onde o adesivo cola (capa, chaveirinho, atrás,
+    // dentro da capa ou página/divisória); sem contexto, sem gaveta.
+    val drawerContext: String? = when {
+        showingBinder -> null
+        !coverOpen && editingCover -> when (personalizeTab) {
+            0 -> "cover"
+            1 -> "keychain"
+            2 -> "spine"
+            3 -> "back"
+            4 -> "inside"
+            else -> null
+        }
+        coverOpen && mode == BinderMode.Stickers ->
+            if (showingInside) "inside" else "page"
+        else -> null
+    }
+    LaunchedEffect(drawerContext) {
+        if (drawerContext == null) stickerDrawerOpen = false
+        if (drawerContext == "keychain") stickerDrawerTab = "adesivinhos"
+    }
+    if (drawerContext != null) {
+        if (!stickerDrawerOpen) {
+            StickerDrawerFab {
+                stickerDrawerTab = "adesivinhos"
+                stickerDrawerOpen = true
+            }
+        } else {
+            val drawerTitle = when (drawerContext) {
+                "cover" -> "adesivinhos na capa ✿"
+                "keychain" -> "pingente do chaveirinho ✿"
+                "spine" -> "adesivinhos na lombada ✿"
+                "back" -> "adesivinhos atrás ✿"
+                "inside" -> "adesivinhos dentro da capa ✿"
+                else -> if (page.isDivider) "adesivinhos na divisória ✿"
+                    else "adesivinhos na página ✿"
+            }
+            StickerDrawerPanel(
+                title = drawerTitle,
+                onClose = { stickerDrawerOpen = false }
+            ) {
+                Column(
+                    Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // fundo/foto mora na gaveta também, pra trocar
+                    // vendo o binder ali em cima (chaveirinho não tem fundo)
+                    if (drawerContext != "keychain") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("adesivinhos" to "adesivinhos ✿",
+                                "fundo" to "fundo / foto 🖼").forEach { (tab, label) ->
+                                val selected = stickerDrawerTab == tab
+                                Text(
+                                    label,
+                                    color = if (selected) Color.White else DiaryMuted,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center, maxLines = 1,
+                                    modifier = Modifier.weight(1f).clip(CircleShape)
+                                        .background(
+                                            if (selected) DiaryRose else Color.White,
+                                            CircleShape
+                                        )
+                                        .border(1.dp, DiaryLine, CircleShape)
+                                        .clickable { stickerDrawerTab = tab }
+                                        .padding(horizontal = 10.dp, vertical = 9.dp)
+                                )
+                            }
+                        }
+                    }
+                    if (stickerDrawerTab == "fundo" && drawerContext != "keychain") {
+                        Column(
+                            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            when (drawerContext) {
+                                "cover" -> BackgroundPickerGrid(
+                                    selected = volume.coverBackground,
+                                    imageName = volume.coverImage,
+                                    onPickColor = { index ->
+                                        updateVolume {
+                                            it.copy(coverBackground = index, coverImage = null)
+                                        }
+                                    },
+                                    onPickPhoto = { pickCoverBackground() }
+                                )
+                                "back" -> BackgroundPickerGrid(
+                                    selected = volume.backBackground,
+                                    imageName = volume.backImage,
+                                    onPickFollowCover = {
+                                        updateVolume {
+                                            it.copy(backBackground = -1, backImage = null)
+                                        }
+                                    },
+                                    onPickColor = { index ->
+                                        updateVolume {
+                                            it.copy(backBackground = index, backImage = null)
+                                        }
+                                    },
+                                    onPickPhoto = { pickBackBackground() }
+                                )
+                                "inside" -> BackgroundPickerGrid(
+                                    selected = volume.insideBackground,
+                                    imageName = volume.insideImage,
+                                    onPickFollowCover = {
+                                        updateVolume {
+                                            it.copy(insideBackground = -1, insideImage = null)
+                                        }
+                                    },
+                                    onPickColor = { index ->
+                                        updateVolume {
+                                            it.copy(insideBackground = index, insideImage = null)
+                                        }
+                                    },
+                                    onPickPhoto = { pickInsideBackground() }
+                                )
+                                "spine" -> BackgroundPickerGrid(
+                                    selected = volume.spineBackground,
+                                    imageName = volume.spineImage,
+                                    onPickFollowCover = {
+                                        updateVolume {
+                                            it.copy(spineBackground = -1, spineImage = null)
+                                        }
+                                    },
+                                    onPickColor = { index ->
+                                        updateVolume {
+                                            it.copy(spineBackground = index, spineImage = null)
+                                        }
+                                    },
+                                    onPickPhoto = { pickSpineBackground() }
+                                )
+                                else -> BackgroundPickerGrid(
+                                    selected = page.background,
+                                    imageName = page.backgroundImage,
+                                    onPickColor = { index ->
+                                        updatePage {
+                                            it.copy(background = index, backgroundImage = null)
+                                        }
+                                    },
+                                    onPickPhoto = { pickBackground() }
+                                )
+                            }
+                            Text(
+                                "toca numa cor/xadrez pra trocar na hora, ou " +
+                                    "na foto pra trazer uma da galeria 𖹭",
+                                color = DiaryMuted, fontSize = 11.sp, lineHeight = 15.sp
+                            )
+                        }
+                    } else if (drawerContext == "keychain") {
+                        StickerPalette(
+                            selectedSticker = volume.keychain ?: "",
+                            erasing = volume.keychain == null,
+                            importedStickers = data.importedStickers,
+                            onSelect = { chosen ->
+                                updateVolume { it.copy(keychain = chosen) }
+                            },
+                            onEraseToggle = {
+                                updateVolume {
+                                    it.copy(
+                                        keychain = if (it.keychain == null) {
+                                            "glyph:${stickerPalette.first()}"
+                                        } else {
+                                            null
+                                        }
+                                    )
+                                }
+                            },
+                            onImport = { pickKeychainPhoto() },
+                            onRemoveImported = { name -> removeImported(name) },
+                            hint = "escolhe um adesivinho pra virar pingente" +
+                                (if (data.importedStickers.isNotEmpty())
+                                    " · o × tira o importado da paleta" else ""),
+                            modifier = Modifier.weight(1f),
+                            inDrawer = true
+                        )
+                    } else {
+                        StickerPalette(
+                            selectedSticker = selectedSticker,
+                            erasing = erasing,
+                            importedStickers = data.importedStickers,
+                            onSelect = { chosen -> chooseSticker(chosen) },
+                            onEraseToggle = { erasing = !erasing },
+                            onImport = { pickSticker() },
+                            onRemoveImported = { name -> removeImported(name) },
+                            hint = when (drawerContext) {
+                                "cover" -> "escolhe aqui e toca na capa pra colar 𖹭 a gavetinha fica aberta"
+                                "spine" -> "escolhe aqui e toca na lombada pra colar 𖹭 a gavetinha fica aberta"
+                                "back" -> "escolhe aqui e toca atrás pra colar 𖹭 a gavetinha fica aberta"
+                                "inside" -> "escolhe aqui e toca dentro da capa pra colar 𖹭 a gavetinha fica aberta"
+                                else -> "escolhe aqui e toca na página pra colar 𖹭 a gavetinha fica aberta"
+                            } + (if (data.importedStickers.isNotEmpty())
+                                " · o × tira o importado da paleta" else ""),
+                            modifier = Modifier.weight(1f),
+                            inDrawer = true
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 /** um bolsinho: vazio esperando, ou com a foto do card dentro. */
 @Composable
 private fun BinderPocket(

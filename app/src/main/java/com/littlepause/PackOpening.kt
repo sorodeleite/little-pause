@@ -1,6 +1,11 @@
 package com.littlepause
 
 import android.graphics.BitmapFactory
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
@@ -33,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +79,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -231,9 +238,16 @@ private fun WavyFrame(modifier: Modifier = Modifier, content: @Composable () -> 
 }
 
 @Composable
-private fun CardBackFace(entry: PhotocardCatalogEntry? = null, modifier: Modifier = Modifier) {
+private fun CardBackFace(
+    entry: PhotocardCatalogEntry? = null,
+    modifier: Modifier = Modifier,
+    // suspense da wishlist: o verso escurece até virar a
+    // carta preta tremendo, antes do BOOM revelar a frente
+    darkness: Float = 0f
+) {
     val back = entry?.let { rememberPhotocardBack(it) }
-    WavyFrame(modifier.shadow(10.dp, RoundedCornerShape(14.dp))) {
+    Box(modifier) {
+    WavyFrame(Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(14.dp))) {
         Box(
             Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
                 .background(Brush.verticalGradient(listOf(CardPink, CardPinkDeep))),
@@ -255,6 +269,23 @@ private fun CardBackFace(entry: PhotocardCatalogEntry? = null, modifier: Modifie
                 }
             }
         }
+    }
+    if (darkness > 0.01f) {
+        // a carta preta do suspense: escurece a carta inteira
+        // (moldura junto) e deixa só um brilhinho no meio,
+        // sem entregar quem é antes do BOOM
+        Box(
+            Modifier.matchParentSize().clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF0B0710).copy(alpha = 0.94f * darkness)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                "✧",
+                color = Color(0xFFFFE9A8).copy(alpha = darkness),
+                fontSize = 40.sp
+            )
+        }
+    }
     }
 }
 
@@ -280,6 +311,27 @@ private fun CardFrontFace(card: Photocard, number: Int, modifier: Modifier = Mod
                 contentAlignment = Alignment.Center
             ) {
                 Text("$number", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            // card da wishlist que finalmente saiu: selinho no
+            // cantinho da frente (só aparece depois do flip, então
+            // não entrega a surpresa antes de revelar)
+            if (card.inWishlist) {
+                Box(
+                    Modifier.align(Alignment.TopStart).padding(8.dp)
+                        .rotate(-4f)
+                        .shadow(4.dp, RoundedCornerShape(50))
+                        .background(
+                            Brush.horizontalGradient(listOf(RoseDeep, CardPinkDeep)),
+                            RoundedCornerShape(50)
+                        )
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        "na sua wishlist! 𖹭",
+                        color = Color.White, fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1
+                    )
+                }
             }
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -856,6 +908,170 @@ private fun easeOutBack(t: Float, overshoot: Float = 1.35f): Float {
     return 1f + (overshoot + 1f) * u * u * u + overshoot * u * u
 }
 
+/**
+ * os sons do suspense da wishlist, sintetizados na hora, sem
+ * arquivo e sem permissão nova, igual ao timtim do chaveirinho:
+ * um tambor rufando e crescendo enquanto a carta preta treme
+ * (batidinhas de membrana + ruído filtrado, cada vez mais
+ * juntinhas e mais fortes, parando no BOOM) e, no clarão, um
+ * "paraaam!" curtinho de trompetinho (harmônicos de metal com
+ * vibratozinho). volume baixinho, e cada AudioTrack se libera
+ * sozinho quando acaba de tocar.
+ */
+private class WishSuspenseSound {
+    private val tracks = mutableSetOf<AudioTrack>()
+    private val drumPcm: ShortArray by lazy { synthesizeDrumroll() }
+    private val fanfarePcm: ShortArray by lazy { synthesizeFanfare() }
+
+    /** rufa durante a carta preta tremendo (~0,94s) e para no BOOM. */
+    fun drumroll() = play(drumPcm, 0.5f)
+
+    /** o "paraaam!" junto com o clarão, depois do tambor. */
+    fun fanfare() = play(fanfarePcm, 0.45f)
+
+    fun release() {
+        tracks.toList().forEach { old ->
+            runCatching { old.stop() }
+            old.release()
+        }
+        tracks.clear()
+    }
+
+    private fun play(pcm: ShortArray, volume: Float) {
+        runCatching {
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(SAMPLE_RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build()
+                )
+                .setBufferSizeInBytes(pcm.size * 2)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+            tracks += track
+            track.write(pcm, 0, pcm.size)
+            track.setNotificationMarkerPosition(pcm.size)
+            track.setPlaybackPositionUpdateListener(
+                object : AudioTrack.OnPlaybackPositionUpdateListener {
+                    override fun onMarkerReached(finished: AudioTrack?) {
+                        if (finished != null && tracks.remove(finished)) {
+                            finished.release()
+                        }
+                    }
+
+                    override fun onPeriodicNotification(track: AudioTrack?) = Unit
+                },
+                Handler(Looper.getMainLooper())
+            )
+            track.setVolume(volume)
+            track.play()
+        }
+    }
+
+    private fun synthesizeDrumroll(): ShortArray {
+        // o suspense inteiro: tremidinha (~0,76s) + pausa no
+        // escuro (0,18s); o rufar acaba bem no começo do flip
+        val frames = (SAMPLE_RATE * 0.94).toInt()
+        val mix = DoubleArray(frames)
+        // ruído determinístico, filtrado na hora de cada batida
+        val random = Random(7)
+        val noise = DoubleArray(frames) { random.nextDouble(-1.0, 1.0) }
+
+        // batidinhas alternando as baquetas: intervalo apertando
+        // de ~95ms pra ~32ms e força crescendo, que nem rufar
+        // de verdade chamando a revelação
+        var start = 0.0
+        var hit = 0
+        while (start < 0.90) {
+            val progress = (start / 0.90).coerceIn(0.0, 1.0)
+            val gain = (0.22 + 0.78 * progress * progress) *
+                if (hit % 2 == 0) 1.0 else 0.82
+            val first = (start * SAMPLE_RATE).toInt()
+            val hitFrames = (SAMPLE_RATE * 0.09).toInt()
+            var filtered = 0.0
+            var phase = 0.0
+            for (j in 0 until hitFrames) {
+                val i = first + j
+                if (i >= frames) break
+                val local = j.toDouble() / SAMPLE_RATE
+                // membrana: a altura cai rapidinho depois da batida
+                val freq = 95.0 + 75.0 * exp(-local * 60.0)
+                phase += 2.0 * PI * freq / SAMPLE_RATE
+                val membrane = sin(phase) * exp(-local * 42.0)
+                // o chiadinho da baqueta na pele, bem filtrado
+                filtered += 0.18 * (noise[i] - filtered)
+                val skin = filtered * exp(-local * 90.0)
+                // ataque sem clique
+                val attack = 1.0 - exp(-local * 900.0)
+                mix[i] += gain * attack * (membrane * 0.85 + skin * 0.7)
+            }
+            start += 0.095 - 0.063 * progress
+            hit++
+        }
+        return ShortArray(frames) { i ->
+            (mix[i] * 0.30 * Short.MAX_VALUE)
+                .toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                .toShort()
+        }
+    }
+
+    private fun synthesizeFanfare(): ShortArray {
+        // "paraaam!": notinha de chamada e o acorde grandão
+        // segurando, com caudinha curta pra não virar novela
+        val frames = (SAMPLE_RATE * 0.85).toInt()
+        val mix = DoubleArray(frames)
+        // começo, duração, notas (Hz) e força de cada sopro
+        val blows = listOf(
+            Triple(0.0, 0.11, listOf(523.25)), // dó, a chamada
+            Triple(0.11, 0.74, listOf(523.25, 659.25, 783.99, 1046.5))
+        )
+        for ((blowStart, duration, notes) in blows) {
+            val first = (blowStart * SAMPLE_RATE).toInt()
+            val blowFrames = (duration * SAMPLE_RATE).toInt()
+            for (note in notes) {
+                var phase = 0.0
+                for (j in 0 until blowFrames) {
+                    val i = first + j
+                    if (i >= frames) break
+                    val local = j.toDouble() / SAMPLE_RATE
+                    // trompetinho: harmônicos caindo devagar, com
+                    // vibrato entrando depois do ataque e um
+                    // escorregãozinho de altura pra cima no começo
+                    val vibrato = 1.0 + 0.004 * sin(2.0 * PI * 5.5 * local) *
+                        (1.0 - exp(-local * 6.0))
+                    val scoop = 1.0 - 0.02 * exp(-local * 40.0)
+                    phase += 2.0 * PI * note * vibrato * scoop / SAMPLE_RATE
+                    var tone = 0.0
+                    for (harmonic in 1..6) {
+                        tone += sin(phase * harmonic) / harmonic
+                    }
+                    // ataque de sopro e queda suave no fim do acorde
+                    val attack = 1.0 - exp(-local * 160.0)
+                    val release = exp(-maxOf(0.0, local - duration * 0.55) * 7.0)
+                    mix[i] += attack * release * tone / notes.size
+                }
+            }
+        }
+        return ShortArray(frames) { i ->
+            (mix[i] * 0.22 * Short.MAX_VALUE)
+                .toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                .toShort()
+        }
+    }
+
+    private companion object {
+        const val SAMPLE_RATE = 44100
+    }
+}
+
 @Composable
 internal fun PackOpening(
     cards: List<Photocard>,
@@ -877,6 +1093,10 @@ internal fun PackOpening(
     }
     val current = cards.getOrNull(index)
     val isRare = current != null && current.rarity.ordinal >= PhotocardRarity.Raro.ordinal
+    // card da wishlist ganha suspense próprio (carta preta
+    // tremendo + BOOM), seja qual for a raridade dele
+    val isWish = current?.inWishlist == true
+    val isCelebration = isRare || isWish
 
     val shake = remember { Animatable(0f) }
     // antecipação: o pacotinho aperta (squash) antes de rasgar;
@@ -892,6 +1112,15 @@ internal fun PackOpening(
     val burst = remember { Animatable(1f) }
     val flashAlpha = remember { Animatable(0f) }
     val shine = remember { Animatable(0f) }
+    // suspense da wishlist: escurecer + tremer crescendo
+    val wishDark = remember { Animatable(0f) }
+    val wishShake = remember { Animatable(0f) }
+    var wishSuspense by remember { mutableStateOf(false) }
+    // tambor do suspense + fanfarra do BOOM, sintetizados
+    val wishSound = remember { WishSuspenseSound() }
+    DisposableEffect(wishSound) {
+        onDispose { wishSound.release() }
+    }
     // giro 3d na mão: pacotinho fechado e carta já revelada
     val packSpinState = remember { mutableFloatStateOf(0f) }
     var packSpin by packSpinState
@@ -1010,16 +1239,54 @@ internal fun PackOpening(
         busy = true
         shine.snapTo(0f)
         bannerPop.snapTo(0f)
+        wishDark.snapTo(0f)
+        wishShake.snapTo(0f)
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (isWish) {
+            // suspense da wishlist: a carta escurece até ficar
+            // preta e treme cada vez mais forte e mais rápido,
+            // segura um instante no escuro... e aí o BOOM do
+            // flip aqui embaixo, com clarão e brilhos
+            wishSuspense = true
+            // o tambor rufa crescendo junto com a tremidinha
+            // e para bem no BOOM do flip aqui embaixo
+            wishSound.drumroll()
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            scope.launch {
+                wishDark.animateTo(1f, tween(620, easing = FastOutSlowInEasing))
+            }
+            repeat(15) { i ->
+                val amplitude = 0.2f + 0.8f * (i / 14f)
+                wishShake.animateTo(
+                    if (i % 2 == 0) amplitude else -amplitude,
+                    tween(62 - i * 2)
+                )
+                if (i == 5 || i == 10) {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+            }
+            wishShake.animateTo(0f, tween(40))
+            // pausa no escuro, carta preta parada: o suspense
+            delay(180)
+            wishSuspense = false
+            // o preto se desfaz no clarão do BOOM, durante o flip
+            scope.launch {
+                delay(170)
+                wishDark.animateTo(0f, tween(240, easing = FastOutSlowInEasing))
+            }
+        }
         // a festa entra quando a frente aparece (meio do giro),
         // não só depois que ele termina de assentar
         scope.launch {
-            delay(300)
+            delay(if (isWish) 260 else 300)
             revealed = true
             burstTick += 1
-            if (isRare) {
+            if (isCelebration) {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 flashTick += 1
+                // BOOM: o "paraaam!" de trompetinho entra junto
+                // com o clarão, logo depois do tambor parar
+                if (isWish) wishSound.fanfare()
             }
         }
         // flip em dois tempos: acelera até quase lá e assenta
@@ -1032,12 +1299,17 @@ internal fun PackOpening(
             180f,
             spring(dampingRatio = 0.55f, stiffness = 260f)
         )
-        // brilho varrendo a foto logo depois de assentar
+        // brilho varrendo a foto logo depois de assentar;
+        // na wishlist ele varre duas vezes, pra durar o BOOM
         scope.launch {
             delay(70)
             shine.animateTo(1f, tween(680, easing = FastOutSlowInEasing))
+            if (isWish) {
+                shine.snapTo(0f)
+                shine.animateTo(1f, tween(620, easing = FastOutSlowInEasing))
+            }
         }
-        if (isRare) {
+        if (isCelebration) {
             scope.launch {
                 delay(90)
                 bannerPop.animateTo(
@@ -1065,6 +1337,9 @@ internal fun PackOpening(
         fly.snapTo(0f)
         shine.snapTo(0f)
         bannerPop.snapTo(0f)
+        wishDark.snapTo(0f)
+        wishShake.snapTo(0f)
+        wishSuspense = false
         if (index >= cards.size) {
             phase = 4
             burstTick += 1
@@ -1087,7 +1362,7 @@ internal fun PackOpening(
             burst.snapTo(0f)
             burst.animateTo(
                 1f,
-                tween(if (isRare && phase == 3) 1400 else 1050, easing = LinearEasing)
+                tween(if (isCelebration && phase == 3) 1400 else 1050, easing = LinearEasing)
             )
         }
     }
@@ -1116,8 +1391,17 @@ internal fun PackOpening(
         // o brilho de rara só entra com a frente aparecendo,
         // pra não entregar a raridade antes do flip
         SkyBackground(
-            rareGlow = revealed && isRare && phase == 3 && flip.value > 90f
+            rareGlow = revealed && isCelebration && phase == 3 && flip.value > 90f
         )
+
+        // no suspense da wishlist o fundo escurece junto,
+        // pra carta preta tremendo ser o centro das atenções
+        if (wishDark.value > 0.01f) {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.38f * wishDark.value))
+            )
+        }
 
         Column(
             Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 22.dp),
@@ -1130,7 +1414,8 @@ internal fun PackOpening(
                     0 -> "arrasta pra girar 𖹭 toca pra abrir"
                     1 -> "tá rasgando..."
                     2 -> "olha elas saindo..."
-                    3 -> if (!revealed) "toca na carta pra virar (${index + 1} de ${cards.size})"
+                    3 -> if (wishSuspense) "pera... tem alguma coisa aí ✧"
+                    else if (!revealed) "toca na carta pra virar (${index + 1} de ${cards.size})"
                     else "arrasta pra girar 𖹭 toca pra próxima"
                     else -> "prontinho! já estão guardados no seu binder"
                 },
@@ -1304,10 +1589,13 @@ internal fun PackOpening(
                             val cardAlpha = (1f - fly.value * 0.85f) *
                                 stackIn.value.coerceIn(0f, 1f)
                             val cardTiltZ = -4f + fly.value * 42f +
-                                (1f - stackEased) * -5f
-                            // pop no meio do giro, igual carta de verdade pulando
-                            val cardPop = 1f + 0.10f *
-                                kotlin.math.abs(sin(cardAngle * PI / 180f).toFloat())
+                                (1f - stackEased) * -5f +
+                                wishShake.value * 2.4f
+                            // pop no meio do giro, igual carta de verdade
+                            // pulando; no BOOM da wishlist o pulo é maior
+                            val cardPop = 1f + (if (isWish) 0.19f else 0.10f) *
+                                kotlin.math.abs(sin(cardAngle * PI / 180f).toFloat()) -
+                                wishDark.value * 0.03f
                             val cardScale = cardPop *
                                 (1f - fly.value * 0.62f) *
                                 (0.88f + 0.12f * stackEased)
@@ -1316,9 +1604,11 @@ internal fun PackOpening(
                                 Modifier.width(235.dp)
                                     .offset {
                                         IntOffset(
-                                            (fly.value * 350).dp.roundToPx(),
+                                            (fly.value * 350 +
+                                                wishShake.value * 9f).dp.roundToPx(),
                                             (-fly.value * fly.value * 230 +
                                                 fly.value * 40 +
+                                                wishShake.value * 4f +
                                                 (1f - stackEased) * -64f)
                                                 .dp.roundToPx()
                                         )
@@ -1374,7 +1664,11 @@ internal fun PackOpening(
                                     }
                                 ) {
                                 if (!cardShowingFront) {
-                                    CardBackFace(entry = current.entry, modifier = Modifier.fillMaxWidth())
+                                    CardBackFace(
+                                        entry = current.entry,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        darkness = wishDark.value
+                                    )
                                 } else {
                                     Box(Modifier.graphicsLayer { rotationY = 180f }) {
                                         CardFrontFace(current, number = index + 1, modifier = Modifier.fillMaxWidth())
@@ -1415,28 +1709,52 @@ internal fun PackOpening(
                                 )
                             }
                             }
-                            if (revealed && isRare && cardShowingFront &&
+                            if (revealed && isCelebration && cardShowingFront &&
                                 bannerPop.value > 0.01f
                             ) {
                                 val pop = bannerPop.value
-                                Box(
+                                Column(
                                     Modifier.align(Alignment.TopCenter)
                                         .graphicsLayer {
                                             scaleX = pop; scaleY = pop
                                             rotationZ = -3f + 3f * pop
                                             alpha = pop.coerceIn(0f, 1f)
-                                        }
-                                        .background(
-                                            Brush.horizontalGradient(listOf(GoldDeep, Gold, GoldDeep)),
-                                            RoundedCornerShape(50)
-                                        )
-                                        .padding(horizontal = 20.dp, vertical = 7.dp)
+                                        },
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Text(
-                                        "✧ ${current.rarity.label} ✧",
-                                        color = Color.White, fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    if (isWish) {
+                                        // o BOOM da wishlist, além do
+                                        // selinho no cantinho da carta
+                                        Box(
+                                            Modifier.background(
+                                                Brush.horizontalGradient(
+                                                    listOf(RoseDeep, CardPinkDeep, RoseDeep)
+                                                ),
+                                                RoundedCornerShape(50)
+                                            ).padding(horizontal = 20.dp, vertical = 7.dp)
+                                        ) {
+                                            Text(
+                                                "✧ na sua wishlist! ✧",
+                                                color = Color.White, fontSize = 16.sp,
+                                                fontWeight = FontWeight.Bold, maxLines = 1
+                                            )
+                                        }
+                                    }
+                                    if (isRare) {
+                                        Box(
+                                            Modifier.background(
+                                                Brush.horizontalGradient(listOf(GoldDeep, Gold, GoldDeep)),
+                                                RoundedCornerShape(50)
+                                            ).padding(horizontal = 20.dp, vertical = 7.dp)
+                                        ) {
+                                            Text(
+                                                "✧ ${current.rarity.label} ✧",
+                                                color = Color.White, fontSize = 16.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1462,7 +1780,7 @@ internal fun PackOpening(
             }
         }
 
-        ParticleBurst(progress = burst.value, rare = isRare && phase == 3)
+        ParticleBurst(progress = burst.value, rare = isCelebration && phase == 3)
 
         if (flashAlpha.value > 0f) {
             Box(
