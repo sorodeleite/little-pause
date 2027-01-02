@@ -265,7 +265,7 @@ private fun CardBackFace(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("𖹭", color = Color.White, fontSize = 44.sp)
                     Text("little pause", color = Color.White, fontSize = 13.sp)
-                    Text("illit ✧", color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
+                    Text("${entry?.member?.group ?: "illit"} ✧", color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
                 }
             }
         }
@@ -978,46 +978,74 @@ private class WishSuspenseSound {
 
     private fun synthesizeDrumroll(): ShortArray {
         // o suspense inteiro: tremidinha (~0,76s) + pausa no
-        // escuro (0,18s); o rufar acaba bem no começo do flip
+        // escuro (0,18s); o rufar acaba bem no começo do flip.
+        // é caixa de verdade (snare), não tambor grave: o que
+        // faz o rufar de suspense é a esteira chiando — ruído
+        // agudo em batidinhas densas e crescendo. a versão
+        // anterior era membrana grave filtrada (170->95Hz),
+        // que soava engraçada, tipo bongô/coco.
         val frames = (SAMPLE_RATE * 0.94).toInt()
         val mix = DoubleArray(frames)
-        // ruído determinístico, filtrado na hora de cada batida
         val random = Random(7)
         val noise = DoubleArray(frames) { random.nextDouble(-1.0, 1.0) }
 
-        // batidinhas alternando as baquetas: intervalo apertando
-        // de ~95ms pra ~32ms e força crescendo, que nem rufar
-        // de verdade chamando a revelação
+        // rufar fechado: batidinhas a cada ~34ms apertando pra
+        // ~19ms (umas 38 no total), força crescendo em curva,
+        // alternando baqueta forte/fraca bem de leve
         var start = 0.0
         var hit = 0
-        while (start < 0.90) {
-            val progress = (start / 0.90).coerceIn(0.0, 1.0)
-            val gain = (0.22 + 0.78 * progress * progress) *
-                if (hit % 2 == 0) 1.0 else 0.82
+        while (start < 0.88) {
+            val progress = (start / 0.88).coerceIn(0.0, 1.0)
+            val gain = (0.16 + 0.84 * progress * progress) *
+                if (hit % 2 == 0) 1.0 else 0.88
             val first = (start * SAMPLE_RATE).toInt()
-            val hitFrames = (SAMPLE_RATE * 0.09).toInt()
-            var filtered = 0.0
+            val hitFrames = (SAMPLE_RATE * 0.055).toInt()
+            // esteira: ruído passa-banda agudo (diferença de
+            // dois passa-baixas), o chiado metálico da caixa
+            var lowSlow = 0.0
+            var lowFast = 0.0
             var phase = 0.0
             for (j in 0 until hitFrames) {
                 val i = first + j
                 if (i >= frames) break
                 val local = j.toDouble() / SAMPLE_RATE
-                // membrana: a altura cai rapidinho depois da batida
-                val freq = 95.0 + 75.0 * exp(-local * 60.0)
+                lowFast += 0.55 * (noise[i] - lowFast)
+                lowSlow += 0.06 * (noise[i] - lowSlow)
+                val snare = (lowFast - lowSlow) * exp(-local * 55.0)
+                // corpo da caixa: tom curto e discreto, só pra
+                // dar peso sem virar tambor grave
+                val freq = 185.0 + 45.0 * exp(-local * 90.0)
                 phase += 2.0 * PI * freq / SAMPLE_RATE
-                val membrane = sin(phase) * exp(-local * 42.0)
-                // o chiadinho da baqueta na pele, bem filtrado
-                filtered += 0.18 * (noise[i] - filtered)
-                val skin = filtered * exp(-local * 90.0)
-                // ataque sem clique
-                val attack = 1.0 - exp(-local * 900.0)
-                mix[i] += gain * attack * (membrane * 0.85 + skin * 0.7)
+                val body = sin(phase) * exp(-local * 85.0)
+                // ataque de 1ms, sem clique digital
+                val attack = (local * 1000.0).coerceAtMost(1.0)
+                mix[i] += gain * attack * (snare * 1.15 + body * 0.32)
             }
-            start += 0.095 - 0.063 * progress
+            start += 0.034 - 0.015 * progress
             hit++
         }
+        // batida final de chamada, um tiquinho antes do BOOM,
+        // com a esteira morrendo na pausa do escuro
+        val accentFirst = (0.88 * SAMPLE_RATE).toInt()
+        var lowSlow = 0.0
+        var lowFast = 0.0
+        var phase = 0.0
+        for (j in 0 until (SAMPLE_RATE * 0.06).toInt()) {
+            val i = accentFirst + j
+            if (i >= frames) break
+            val local = j.toDouble() / SAMPLE_RATE
+            lowFast += 0.55 * (noise[i] - lowFast)
+            lowSlow += 0.06 * (noise[i] - lowSlow)
+            val snare = (lowFast - lowSlow) * exp(-local * 48.0)
+            phase += 2.0 * PI * 190.0 / SAMPLE_RATE
+            val body = sin(phase) * exp(-local * 75.0)
+            val attack = (local * 1000.0).coerceAtMost(1.0)
+            mix[i] += attack * (snare * 1.25 + body * 0.38)
+        }
+        // normaliza pelo pico pra não estourar nem ficar baixinho
+        val peak = mix.maxOf { kotlin.math.abs(it) }.coerceAtLeast(0.001)
         return ShortArray(frames) { i ->
-            (mix[i] * 0.30 * Short.MAX_VALUE)
+            (mix[i] / peak * 0.62 * Short.MAX_VALUE)
                 .toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                 .toShort()
         }

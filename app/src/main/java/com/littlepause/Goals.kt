@@ -360,24 +360,47 @@ internal enum class PhotocardOrigin(val label: String, val rarity: PhotocardRari
 }
 
 /**
- * as meninas. a cor e o motivo desenham o card no app enquanto não tem foto.
- * a wonhee e a moka são as favoritas, então aparecem um pouquinho menos:
- * o peso menor deixa as duas mais difíceis de completar no binder.
+ * as meninas do illit e do kiiikiii. a cor e o motivo desenham o card
+ * no app enquanto não tem foto. a wonhee e a moka são as favoritas,
+ * então aparecem um pouquinho menos: o peso menor deixa as duas mais
+ * difíceis de completar no binder. as do kiiikiii têm todas peso 24,
+ * sem viés.
  */
 internal enum class PhotocardMember(
     val id: String,
     val displayName: String,
+    val group: String,
     val motif: String,
     val colorHex: Long,
     val accentHex: Long,
     val weight: Int
 ) {
-    Yunah("yunah", "yunah", "🍓", 0xFFF7D774, 0xFFE94F5E, 24),
-    Minju("minju", "minju", "🎀", 0xFF8FC7E8, 0xFFF27CA7, 24),
-    Moka("moka", "moka", "🌙", 0xFFC9B8E8, 0xFF4A3F7A, 14),
-    Wonhee("wonhee", "wonhee", "𖹭", 0xFFF27CA7, 0xFFE94F8A, 14),
-    Iroha("iroha", "iroha", "🍒", 0xFF9ADBCB, 0xFFE94F5E, 24)
+    Yunah("yunah", "yunah", "illit", "🍓", 0xFFF7D774, 0xFFE94F5E, 24),
+    Minju("minju", "minju", "illit", "🎀", 0xFF8FC7E8, 0xFFF27CA7, 24),
+    Moka("moka", "moka", "illit", "🌙", 0xFFC9B8E8, 0xFF4A3F7A, 14),
+    Wonhee("wonhee", "wonhee", "illit", "𖹭", 0xFFF27CA7, 0xFFE94F8A, 14),
+    Iroha("iroha", "iroha", "illit", "🍒", 0xFF9ADBCB, 0xFFE94F5E, 24),
+    Leesol("leesol", "leesol", "kiiikiii", "🌿", 0xFFBFE3B4, 0xFF3E7C4F, 24),
+    Sui("sui", "sui", "kiiikiii", "🫧", 0xFFBFE6F2, 0xFF2E7FA8, 24),
+    Jiyu("jiyu", "jiyu", "kiiikiii", "💎", 0xFFD6C9F5, 0xFF6B4FA1, 24),
+    Haum("haum", "haum", "kiiikiii", "🌼", 0xFFF6E3C5, 0xFFC47B2B, 24),
+    Kya("kya", "kya", "kiiikiii", "🐾", 0xFFF7C8D8, 0xFFD14D7E, 24)
 }
+
+/*
+ * os conjuntos do illit só valem pras cinco do illit: se o catálogo
+ * usasse PhotocardMember.entries, as meninas do kiiikiii ganhariam
+ * cards falsos de todas as eras do illit (sem foto nos assets).
+ */
+internal val illitMembers = listOf(
+    PhotocardMember.Yunah, PhotocardMember.Minju, PhotocardMember.Moka,
+    PhotocardMember.Wonhee, PhotocardMember.Iroha
+)
+
+internal val kiiikiiiMembers = listOf(
+    PhotocardMember.Leesol, PhotocardMember.Sui, PhotocardMember.Jiyu,
+    PhotocardMember.Haum, PhotocardMember.Kya
+)
 
 /** a fichinha de um card do catálogo. a raridade vem da origem, sempre. */
 internal data class PhotocardCatalogEntry(
@@ -387,7 +410,11 @@ internal data class PhotocardCatalogEntry(
     val origin: PhotocardOrigin
 ) {
     val rarity: PhotocardRarity get() = origin.rarity
-    val title: String get() = "${member.displayName} · $albumEra"
+    // o título do illit fica como sempre foi; o do kiiikiii leva o
+    // grupo no fim pra não confundir de quem é a era
+    val title: String
+        get() = if (member.group == "illit") "${member.displayName} · $albumEra"
+        else "${member.displayName} · $albumEra · ${member.group}"
     val imageAsset: String get() = "photocards/$id.jpg"
 
     /** o verso oficial da era, pra carta virada mostrar o fundo de verdade. */
@@ -398,6 +425,8 @@ internal data class PhotocardCatalogEntry(
             "not cute anymore" -> "photocards/backs/not-cute-anymore.jpg"
             "mamihlapinatapai" -> "photocards/backs/mamihlapinatapai.jpg"
             "break even" -> "photocards/backs/break-even.jpg"
+            "uncut gem" -> "photocards/backs/uncut-gem.jpg"
+            "delulu pack" -> "photocards/backs/delulu-pack.jpg"
             else -> "photocards/backs/bomb.jpg"
         }
 }
@@ -405,76 +434,76 @@ internal data class PhotocardCatalogEntry(
 internal val photocardCatalog: List<PhotocardCatalogEntry> = buildList {
     // cada conjunto completo das três eras, com foto de verdade em
     // assets/photocards/<id>.jpg (e o .jpg.b64 gêmeo, pra subir como texto)
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-1-${member.id}", member, "super real me", PhotocardOrigin.Album))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-1b-${member.id}", member, "super real me", PhotocardOrigin.Album))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-1c-${member.id}", member, "super real me", PhotocardOrigin.Album))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-2-${member.id}", member, "i'll like you", PhotocardOrigin.Album))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-3-${member.id}", member, "bomb", PhotocardOrigin.Album))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-3b-${member.id}", member, "bomb", PhotocardOrigin.Album))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-3c-${member.id}", member, "bomb", PhotocardOrigin.Album))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("weverse-1-${member.id}", member, "super real me", PhotocardOrigin.Weverse))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("weverse-${member.id}", member, "bomb", PhotocardOrigin.Weverse))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("weverse-3b-${member.id}", member, "bomb", PhotocardOrigin.Weverse))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("gllit-${member.id}", member, "bomb", PhotocardOrigin.Gllit))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("merch-${member.id}", member, "bomb", PhotocardOrigin.Merch))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("pob-1-${member.id}", member, "super real me", PhotocardOrigin.PobLoja))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("pob-2-${member.id}", member, "i'll like you", PhotocardOrigin.PobLoja))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("pob-${member.id}", member, "bomb", PhotocardOrigin.PobLoja))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("lucky-2-${member.id}", member, "i'll like you", PhotocardOrigin.LuckyDraw))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("lucky-${member.id}", member, "bomb", PhotocardOrigin.LuckyDraw))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("lucky-3b-${member.id}", member, "bomb", PhotocardOrigin.LuckyDraw))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("fansign-1-${member.id}", member, "super real me", PhotocardOrigin.Fansign))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("fansign-${member.id}", member, "i'll like you", PhotocardOrigin.Fansign))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("evento-${member.id}", member, "super real me", PhotocardOrigin.Evento))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("evento-3-${member.id}", member, "bomb", PhotocardOrigin.Evento))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("limitado-${member.id}", member, "bomb", PhotocardOrigin.EventoLimitado))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("aniversario-${member.id}", member, "bomb", PhotocardOrigin.Aniversario))
     }
 
@@ -487,72 +516,72 @@ internal val photocardCatalog: List<PhotocardCatalogEntry> = buildList {
      * e o limitado dele é o youtube gift. manifesto completo em
      * ~/workspace/little-pause-metas/photocards-novas/MANIFESTO.md
      */
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-4-${member.id}", member, "not cute anymore", PhotocardOrigin.Album))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-4b-${member.id}", member, "not cute anymore", PhotocardOrigin.Album))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-4c-${member.id}", member, "not cute anymore", PhotocardOrigin.Album))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-4d-${member.id}", member, "not cute anymore", PhotocardOrigin.Album))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("weverse-4-${member.id}", member, "not cute anymore", PhotocardOrigin.Weverse))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("weverse-4b-${member.id}", member, "not cute anymore", PhotocardOrigin.Weverse))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("merch-4-${member.id}", member, "not cute anymore", PhotocardOrigin.Merch))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("pob-4-${member.id}", member, "not cute anymore", PhotocardOrigin.PobLoja))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("lucky-4-${member.id}", member, "not cute anymore", PhotocardOrigin.LuckyDraw))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("lucky-4b-${member.id}", member, "not cute anymore", PhotocardOrigin.LuckyDraw))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("evento-4-${member.id}", member, "not cute anymore", PhotocardOrigin.Evento))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("limitado-4-${member.id}", member, "not cute anymore", PhotocardOrigin.EventoLimitado))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-5-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.Album))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-5b-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.Album))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-5c-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.Album))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-5d-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.Album))
     }
     add(PhotocardCatalogEntry("weverse-5-iroha", PhotocardMember.Iroha, "mamihlapinatapai", PhotocardOrigin.Weverse))
     add(PhotocardCatalogEntry("weverse-5-wonhee", PhotocardMember.Wonhee, "mamihlapinatapai", PhotocardOrigin.Weverse))
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("pob-5-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.PobLoja))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("pob-5b-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.PobLoja))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("lucky-5-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.LuckyDraw))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("lucky-5b-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.LuckyDraw))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("evento-5-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.Evento))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("limitado-5-${member.id}", member, "mamihlapinatapai", PhotocardOrigin.EventoLimitado))
     }
 
@@ -579,7 +608,7 @@ internal val photocardCatalog: List<PhotocardCatalogEntry> = buildList {
     breakEvenMembers.forEach { member ->
         add(PhotocardCatalogEntry("album-6d-${member.id}", member, "break even", PhotocardOrigin.Album))
     }
-    PhotocardMember.entries.forEach { member ->
+    illitMembers.forEach { member ->
         add(PhotocardCatalogEntry("gllit-6-${member.id}", member, "break even", PhotocardOrigin.Gllit))
     }
     breakEvenMembers.forEach { member ->
@@ -587,6 +616,75 @@ internal val photocardCatalog: List<PhotocardCatalogEntry> = buildList {
     }
     add(PhotocardCatalogEntry("lucky-6-minju", PhotocardMember.Minju, "break even", PhotocardOrigin.LuckyDraw))
     add(PhotocardCatalogEntry("limitado-6-wonhee", PhotocardMember.Wonhee, "break even", PhotocardOrigin.EventoLimitado))
+
+    /*
+     * kiiikiii: uncut gem (24/03/2025) e delulu pack (26/01/2026),
+     * garimpados no Who's Your Poca. ids com prefixo k3- e número da
+     * era do grupo (1 = uncut gem, 2 = delulu pack) pra nunca colidir
+     * com os do illit. as versões limitadas (groundwork e gem no
+     * uncut gem, bubble no delulu pack) entram como Merch pra cair
+     * em especial, igual ao little mimi do illit; broadcast é o
+     * lendário das duas eras. conjuntos parciais são os que o
+     * template não tinha completos (gem só leesol/sui/kya, crystal
+     * ball sem a jiyu, kakaotalk sem a kya). manifesto completo em
+     * ~/workspace/little-pause-metas/photocards-kiiikiii/MANIFESTO.md
+     */
+    kiiikiiiMembers.forEach { member ->
+        add(PhotocardCatalogEntry("k3-album-1-${member.id}", member, "uncut gem", PhotocardOrigin.Album))
+    }
+    kiiikiiiMembers.forEach { member ->
+        add(PhotocardCatalogEntry("k3-merch-1-${member.id}", member, "uncut gem", PhotocardOrigin.Merch))
+    }
+    listOf(
+        PhotocardMember.Leesol, PhotocardMember.Sui, PhotocardMember.Kya
+    ).forEach { member ->
+        add(PhotocardCatalogEntry("k3-merch-1b-${member.id}", member, "uncut gem", PhotocardOrigin.Merch))
+    }
+    kiiikiiiMembers.forEach { member ->
+        add(PhotocardCatalogEntry("k3-pob-1-${member.id}", member, "uncut gem", PhotocardOrigin.PobLoja))
+    }
+    kiiikiiiMembers.forEach { member ->
+        add(PhotocardCatalogEntry("k3-pob-1b-${member.id}", member, "uncut gem", PhotocardOrigin.PobLoja))
+    }
+    kiiikiiiMembers.forEach { member ->
+        add(PhotocardCatalogEntry("k3-lucky-1-${member.id}", member, "uncut gem", PhotocardOrigin.LuckyDraw))
+    }
+    kiiikiiiMembers.forEach { member ->
+        add(PhotocardCatalogEntry("k3-lucky-1b-${member.id}", member, "uncut gem", PhotocardOrigin.LuckyDraw))
+    }
+    kiiikiiiMembers.forEach { member ->
+        add(PhotocardCatalogEntry("k3-limitado-1-${member.id}", member, "uncut gem", PhotocardOrigin.EventoLimitado))
+    }
+    kiiikiiiMembers.forEach { member ->
+        add(PhotocardCatalogEntry("k3-album-2-${member.id}", member, "delulu pack", PhotocardOrigin.Album))
+    }
+    listOf(
+        PhotocardMember.Leesol, PhotocardMember.Sui,
+        PhotocardMember.Haum, PhotocardMember.Kya
+    ).forEach { member ->
+        add(PhotocardCatalogEntry("k3-album-2b-${member.id}", member, "delulu pack", PhotocardOrigin.Album))
+    }
+    kiiikiiiMembers.forEach { member ->
+        add(PhotocardCatalogEntry("k3-merch-2-${member.id}", member, "delulu pack", PhotocardOrigin.Merch))
+    }
+    kiiikiiiMembers.forEach { member ->
+        add(PhotocardCatalogEntry("k3-pob-2-${member.id}", member, "delulu pack", PhotocardOrigin.PobLoja))
+    }
+    listOf(
+        PhotocardMember.Leesol, PhotocardMember.Sui,
+        PhotocardMember.Jiyu, PhotocardMember.Haum
+    ).forEach { member ->
+        add(PhotocardCatalogEntry("k3-pob-2b-${member.id}", member, "delulu pack", PhotocardOrigin.PobLoja))
+    }
+    kiiikiiiMembers.forEach { member ->
+        add(PhotocardCatalogEntry("k3-lucky-2-${member.id}", member, "delulu pack", PhotocardOrigin.LuckyDraw))
+    }
+    kiiikiiiMembers.forEach { member ->
+        add(PhotocardCatalogEntry("k3-evento-2-${member.id}", member, "delulu pack", PhotocardOrigin.Evento))
+    }
+    kiiikiiiMembers.forEach { member ->
+        add(PhotocardCatalogEntry("k3-limitado-2-${member.id}", member, "delulu pack", PhotocardOrigin.EventoLimitado))
+    }
 }
 
 internal data class Photocard(

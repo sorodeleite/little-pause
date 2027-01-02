@@ -1916,7 +1916,7 @@ internal fun PhotocardFace(
                         member.displayName,
                         color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
                     )
-                    Text("illit 𖹭", color = Ink.copy(alpha = 0.65f), fontSize = 9.sp)
+                    Text("${member.group} 𖹭", color = Ink.copy(alpha = 0.65f), fontSize = 9.sp)
                 }
             }
             Column(
